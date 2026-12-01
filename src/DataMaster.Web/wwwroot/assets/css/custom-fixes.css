@@ -67,3 +67,36 @@ html.app-skin-dark .swal2-success-fix {
 .pace .pace-activity {
     display: none !important;
 }
+
+/* Kontras latar vs kartu (2026-12-01), disamakan dengan aplikasi Keuangan.
+ * Terang: latar abu-biru #e3e7ee, kartu/sidebar/header putih + bayangan. Gelap: latar #0b1120, sidebar/header #111c2d, kartu #1e2a3a.
+ * Sebelumnya latar #f3f4f6 (terang) dan #121a2d (gelap) hampir sama dengan kartu sehingga batas kartu tak terlihat. */
+html:not(.app-skin-dark) body {
+    background-color: #e3e7ee !important;
+}
+html:not(.app-skin-dark) .card {
+    background-color: #ffffff !important;
+    border-color: transparent !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, .12), 0 6px 16px rgba(15, 23, 42, .07);
+}
+html.app-skin-dark body {
+    background-color: #0b1120 !important;
+}
+html.app-skin-dark .nxl-header,
+html.app-skin-dark .page-header,
+html.app-skin-dark .nxl-navigation,
+html.app-skin-dark .nxl-navigation .navbar-wrapper,
+html.app-skin-dark .nxl-navigation .m-header,
+html.app-skin-dark .footer {
+    background-color: #111c2d !important;
+}
+html.app-skin-dark .card {
+    background-color: #1e2a3a !important;
+    border: 1px solid rgba(255, 255, 255, .07) !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+}
+html.app-skin-dark .card-header,
+html.app-skin-dark .card-footer {
+    background-color: transparent !important;
+    border-color: rgba(255, 255, 255, .08) !important;
+}
