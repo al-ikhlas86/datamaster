@@ -178,7 +178,7 @@ public partial class MainWindow : Window
     private void KirimStatusUpdate()
     {
         var isi = JsonSerializer.Serialize(new { type = "update-status", autoRestart = PengaturanUpdateLokal.AutoRestart, versiSiap = UpdateChecker.VersiSiap(),
-            bisaCek = true, pesan = _statusBerjalan ?? UpdateChecker.HasilTerakhir });
+            bisaCek = true, pesan = _statusBerjalan ?? (UpdateChecker.VersiSiap() is { } s ? $"Pembaruan {s} sudah diunduh dan siap dipasang." : UpdateChecker.HasilTerakhir) });
         Browser.CoreWebView2?.PostWebMessageAsJson(isi);
     }
 
