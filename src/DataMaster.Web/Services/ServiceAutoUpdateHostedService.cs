@@ -279,7 +279,7 @@ public class ServiceAutoUpdateHostedService(IConfiguration config, ILogger<Servi
                 if ($sudahSalin) {
                     try {
                         Henti
-                        robocopy $backup $install /MIR /R:3 /W:3 /NFL /NDL /NJH /NJS /NP | Out-Null
+                        robocopy $backup $install /MIR /IS /IT /R:3 /W:3 /NFL /NDL /NJH /NJS /NP | Out-Null
                         Tulis "Pemulihan dari cadangan selesai (robocopy $LASTEXITCODE)"
                         if ($LASTEXITCODE -lt 8) { Remove-Item -LiteralPath $penanda -Force -ErrorAction SilentlyContinue }
                     } catch { Tulis "PEMULIHAN GAGAL: $_" }
