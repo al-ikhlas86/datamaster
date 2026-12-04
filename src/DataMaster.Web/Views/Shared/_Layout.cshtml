@@ -181,6 +181,18 @@
             });
         });
 
+        // Klik ganda tidak boleh menyimpan dua kali: formulir POST yang sama diabaikan selama 8 detik setelah dikirim.
+        // Formulir yang ditangani skrip sendiri (preventDefault) tidak disentuh; 8 detik supaya unduhan tetap bisa diulang.
+        document.addEventListener('submit', function (e) {
+            var form = e.target;
+            if (e.defaultPrevented || (form.getAttribute('method') || '').toLowerCase() !== 'post') return;
+            if (Date.now() - Number(form.dataset.dikirim || 0) < 8000) { e.preventDefault(); return; }
+            form.dataset.dikirim = String(Date.now());
+        });
+        window.addEventListener('pageshow', function () {
+            document.querySelectorAll('form[data-dikirim]').forEach(function (f) { delete f.dataset.dikirim; });
+        });
+
         document.addEventListener('show.bs.modal', function (e) {
             if (e.target.parentElement !== document.body) {
                 document.body.appendChild(e.target);

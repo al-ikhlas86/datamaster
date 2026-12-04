@@ -33,9 +33,11 @@ public class KepalaSekolahService(DataMasterDbContext db)
     public async Task TetapkanAsync(int guruId, int? tahunAjaranId = null)
     {
         var ta = tahunAjaranId ?? await ActiveTahunAjaranIdAsync();
+        await using var tx = await db.MulaiTransaksiAsync();
         await db.KepalaSekolah.Where(k => k.TahunAjaranId == ta).ExecuteDeleteAsync();
         db.KepalaSekolah.Add(new KepalaSekolah { GuruId = guruId, TahunAjaranId = ta });
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
     }
 
     public async Task KosongkanAsync(int? tahunAjaranId = null)

@@ -69,6 +69,7 @@ public class WaliKelasService(DataMasterDbContext db)
     {
         var ta = tahunAjaranId ?? await ActiveTahunAjaranIdAsync();
         var dipakai = guruIds.Where(id => id > 0).Distinct().ToList();
+        await using var tx = await db.MulaiTransaksiAsync();
 
         var lama = await db.WaliKelas.Where(w => w.KelasId == kelasId && w.TahunAjaranId == ta).Select(w => w.GuruId).ToListAsync();
 
@@ -100,6 +101,7 @@ public class WaliKelasService(DataMasterDbContext db)
             await SinkronJabatanGuruAsync(lama.Concat(dipakai).Distinct().ToList());
         }
 
+        await tx.CommitAsync();
         return dilepasDari;
     }
 

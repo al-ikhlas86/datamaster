@@ -106,6 +106,8 @@ public class AuthController(DataMasterDbContext db, LoginThrottleService throttl
             RecoveryCodeHash = RecoveryCodeService.Hash(kodePemulihan),
         };
         user.PasswordHash = hasher.HashPassword(user, input.Password);
+        // Akun dan hak adminnya harus tersimpan bersama: akun tanpa hak admin akan mengunci Setup selamanya.
+        await using var tx = await db.MulaiTransaksiAsync();
         db.Users.Add(user);
         await db.SaveChangesAsync();
 
@@ -118,6 +120,7 @@ public class AuthController(DataMasterDbContext db, LoginThrottleService throttl
         }
         db.AuthGroupUsers.Add(new AuthGroupUser { UserId = user.UserId, AuthGroupId = grupAdmin.AuthGroupId });
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
 
         await SignInAsync(user, ingatLogin: false);
 

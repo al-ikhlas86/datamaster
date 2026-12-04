@@ -16,6 +16,7 @@ public class PsbService(DataMasterDbContext db)
 {
     public async Task<PsbResult> TerimaAsync(int calonSiswaId, string? nisInput, int kelasId)
     {
+        await using var tx = await db.MulaiTransaksiAsync();
         var calon = await db.CalonSiswa.FindAsync(calonSiswaId);
         if (calon is null) return new PsbResult(false, $"Calon siswa dengan ID {calonSiswaId} tidak ditemukan.");
         if (calon.Status != StatusCalonSiswa.menunggu) return new PsbResult(false, "Calon siswa ini sudah diproses sebelumnya.");
@@ -80,6 +81,7 @@ public class PsbService(DataMasterDbContext db)
         calon.Status = StatusCalonSiswa.diterima;
         calon.SiswaId = siswaBaru.SiswaId;
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
 
         return new PsbResult(true, $"'{calon.Nama}' berhasil diterima sebagai siswa aktif.", siswaBaru.SiswaId);
     }

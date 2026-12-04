@@ -184,7 +184,7 @@ public class ServiceAutoUpdateHostedService(IConfiguration config, ILogger<Servi
         File.Delete(zipPath);
 
         var scriptPath = Path.Combine(_updateRoot, "apply-update.ps1");
-        File.WriteAllText(scriptPath, BuatSkrip(installDir, staging, remote.ToString(), PortLayanan()), new UTF8Encoding(true));
+        File.WriteAllText(scriptPath, BuatSkrip(_updateRoot, installDir, staging, remote.ToString(), PortLayanan()), new UTF8Encoding(true));
         Catat($"Menjalankan skrip pembaruan ke {remote} (layanan akan berhenti sebentar).");
         JalankanTerpisah(scriptPath);
         return true;
@@ -222,7 +222,7 @@ public class ServiceAutoUpdateHostedService(IConfiguration config, ILogger<Servi
         return 5000;
     }
 
-    private string BuatSkrip(string installDir, string staging, string versi, int port)
+    public static string BuatSkrip(string updateRoot, string installDir, string staging, string versi, int port)
     {
         static string Q(string s) => s.Replace("'", "''");
         var backup = installDir + ".cadangan";
@@ -237,15 +237,31 @@ public class ServiceAutoUpdateHostedService(IConfiguration config, ILogger<Servi
                 Get-Process -Name 'DataMaster.Launcher','DataMaster.Web' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
                 Start-Sleep -Seconds 2
             }
+            # Penanda ditulis SETELAH cadangan lengkap dan dihapus hanya bila selesai. Ada penanda = pemasangan sebelumnya terputus (listrik mati):
+            # tugas ini dijalankan lagi saat PC menyala, dan cadangan TIDAK boleh ditimpa instalasi yang setengah jadi.
+            $penanda = '__PENANDA__'
+            $lanjutan = (Test-Path -LiteralPath $penanda) -and (Test-Path -LiteralPath $backup)
+            if ($lanjutan -and -not (Test-Path -LiteralPath $staging)) { $lanjutan = $false }
+            if (-not (Test-Path -LiteralPath $staging)) {
+                Remove-Item -LiteralPath $penanda -Force -ErrorAction SilentlyContinue
+                schtasks.exe /Delete /TN '__TASK__' /F | Out-Null
+                return
+            }
             $sudahSalin = $false
             try {
                 Tulis "== Mulai pembaruan ke $versi"
                 Start-Sleep -Seconds 3
                 Henti
-                if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue }
-                robocopy $install $backup /MIR /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
-                if ($LASTEXITCODE -ge 8) { throw "cadangan gagal (robocopy $LASTEXITCODE)" }
-                $sudahSalin = $true
+                if ($lanjutan) {
+                    Tulis "Pemasangan sebelumnya terputus: dilanjutkan, cadangan lama dipakai"
+                    $sudahSalin = $true
+                } else {
+                    if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue }
+                    robocopy $install $backup /MIR /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
+                    if ($LASTEXITCODE -ge 8) { throw "cadangan gagal (robocopy $LASTEXITCODE)" }
+                    $sudahSalin = $true
+                    Set-Content -LiteralPath $penanda -Value $versi -Encoding UTF8
+                }
                 robocopy $staging $install /E /IS /IT /R:3 /W:3 /NFL /NDL /NJH /NJS /NP | Out-Null
                 if ($LASTEXITCODE -ge 8) { throw "penyalinan gagal (robocopy $LASTEXITCODE)" }
                 Start-Service -Name $svc
@@ -255,6 +271,7 @@ public class ServiceAutoUpdateHostedService(IConfiguration config, ILogger<Servi
                     try { if ((Invoke-WebRequest -Uri "http://127.0.0.1:$port/healthz" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200) { $ok = $true } } catch { }
                 }
                 if (-not $ok) { throw "healthz tidak menjawab setelah pembaruan" }
+                Remove-Item -LiteralPath $penanda -Force -ErrorAction SilentlyContinue
                 Tulis "== SUKSES: versi $versi berjalan, healthz OK"
             } catch {
                 Tulis "== GAGAL: $_"
@@ -264,28 +281,33 @@ public class ServiceAutoUpdateHostedService(IConfiguration config, ILogger<Servi
                         Henti
                         robocopy $backup $install /MIR /R:3 /W:3 /NFL /NDL /NJH /NJS /NP | Out-Null
                         Tulis "Pemulihan dari cadangan selesai (robocopy $LASTEXITCODE)"
+                        if ($LASTEXITCODE -lt 8) { Remove-Item -LiteralPath $penanda -Force -ErrorAction SilentlyContinue }
                     } catch { Tulis "PEMULIHAN GAGAL: $_" }
                 }
                 try { Start-Service -Name $svc } catch { Tulis "Gagal menyalakan layanan: $_" }
             } finally {
-                Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
-                schtasks.exe /Delete /TN '__TASK__' /F | Out-Null
+                # Pemulihan gagal: staging dan tugas dipertahankan supaya dicoba lagi saat PC menyala berikutnya.
+                if (-not (Test-Path -LiteralPath $penanda)) {
+                    Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+                    schtasks.exe /Delete /TN '__TASK__' /F | Out-Null
+                }
             }
             """;
         return tpl
             .Replace("__INSTALL__", Q(installDir)).Replace("__STAGING__", Q(staging)).Replace("__BACKUP__", Q(backup))
             .Replace("__SERVICE__", ServiceName).Replace("__PORT__", port.ToString())
-            .Replace("__LOG__", Q(Path.Combine(_updateRoot, "autoupdate.log")))
+            .Replace("__LOG__", Q(Path.Combine(updateRoot, "autoupdate.log")))
             .Replace("__VERSI__", Q(versi))
-            .Replace("__FLAG__", Q(Path.Combine(_updateRoot, $"gagal-{versi}.flag")))
+            .Replace("__FLAG__", Q(Path.Combine(updateRoot, $"gagal-{versi}.flag")))
+            .Replace("__PENANDA__", Q(Path.Combine(updateRoot, "memasang-server.penanda")))
             .Replace("__TASK__", TaskName);
     }
 
-    // Scheduled Task SYSTEM sekali jalan: tidak ikut mati saat layanan ini dihentikan. Cadangan: proses langsung.
+    // Scheduled Task SYSTEM (dijalankan sekarang, dan lagi saat PC menyala bila belum selesai): tidak ikut mati saat layanan ini dihentikan. Cadangan: proses langsung.
     private void JalankanTerpisah(string scriptPath)
     {
         var perintah = $"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{scriptPath}\"";
-        if (Jalankan("schtasks.exe", "/Create", "/TN", TaskName, "/TR", perintah, "/SC", "ONCE", "/ST", "00:00", "/RU", "SYSTEM", "/RL", "HIGHEST", "/F")
+        if (Jalankan("schtasks.exe", "/Create", "/TN", TaskName, "/TR", perintah, "/SC", "ONSTART", "/RU", "SYSTEM", "/RL", "HIGHEST", "/F")
             && Jalankan("schtasks.exe", "/Run", "/TN", TaskName))
         {
             return;

@@ -54,6 +54,21 @@ public sealed class TagihanAwalTests : IDisposable
     }
 
     // ---------- blokir Terima ----------
+    [Fact]
+    public async Task Terima_yang_gagal_di_tengah_tidak_meninggalkan_siswa_setengah_jadi()
+    {
+        var (calonId, kelasId) = await SiapkanAsync("lunas");
+        using (var db = Buka())
+        {
+            // Penyimpanan kedua (status calon) dipaksa gagal, seperti listrik mati sesudah siswa dibuat.
+            await db.Database.ExecuteSqlRawAsync("CREATE TRIGGER uji_gagal BEFORE UPDATE ON CalonSiswa BEGIN SELECT RAISE(ABORT, 'uji'); END");
+            await Assert.ThrowsAnyAsync<Exception>(() => new PsbService(db).TerimaAsync(calonId, null, kelasId));
+        }
+        using var cek = Buka();
+        Assert.Equal(0, await cek.Siswa.CountAsync());
+        Assert.Equal(StatusCalonSiswa.menunggu, (await cek.CalonSiswa.SingleAsync()).Status);
+    }
+
     private async Task<(int calonId, int kelasId)> SiapkanAsync(string? statusTagihan, int? psbId = 5)
     {
         using var db = Buka();
