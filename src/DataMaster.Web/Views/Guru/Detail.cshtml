@@ -27,6 +27,11 @@
                         <dt class="col-5">Wali Kelas</dt>
                         <dd class="col-7">@(Model.NamaKelasWali ?? "Belum menjadi wali kelas manapun")</dd>
                     }
+                    @if (perusahaan && ViewData["JabatanSaatIni"] is List<string> jabatanSaatIni)
+                    {
+                        <dt class="col-5">Jabatan</dt>
+                        <dd class="col-7">@(jabatanSaatIni.Count == 0 ? "Belum ada" : string.Join(", ", jabatanSaatIni))</dd>
+                    }
                     <dt class="col-5">Ditambahkan</dt>
                     <dd class="col-7">@(Model.CreatedAt?.ToString("dd MMM yyyy") ?? "-")</dd>
                 </dl>

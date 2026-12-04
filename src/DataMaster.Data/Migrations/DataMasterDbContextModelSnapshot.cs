@@ -53,6 +53,77 @@ namespace DataMaster.Data.Migrations
                     b.ToTable("AuthGroupUsers");
                 });
 
+            modelBuilder.Entity("DataMaster.Data.Entities.BagianOrganisasi", b =>
+                {
+                    b.Property<int>("BagianOrganisasiId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Nama")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("BagianOrganisasiId");
+
+                    b.HasIndex("Nama")
+                        .IsUnique();
+
+                    b.ToTable("BagianOrganisasi");
+                });
+
+            modelBuilder.Entity("DataMaster.Data.Entities.JabatanOrganisasi", b =>
+                {
+                    b.Property<int>("JabatanOrganisasiId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("BagianOrganisasiId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Nama")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("JabatanOrganisasiId");
+
+                    b.HasIndex("BagianOrganisasiId");
+
+                    b.ToTable("JabatanOrganisasi");
+                });
+
+            modelBuilder.Entity("DataMaster.Data.Entities.PenugasanJabatan", b =>
+                {
+                    b.Property<int>("PenugasanJabatanId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("BerkasSk")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("GuruId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("JabatanOrganisasiId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("Mulai")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NomorSk")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("Selesai")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("PenugasanJabatanId");
+
+                    b.HasIndex("GuruId");
+
+                    b.HasIndex("JabatanOrganisasiId");
+
+                    b.ToTable("PenugasanJabatan");
+                });
+
             modelBuilder.Entity("DataMaster.Data.Entities.CalonSiswa", b =>
                 {
                     b.Property<int>("CalonSiswaId")
@@ -1435,6 +1506,45 @@ namespace DataMaster.Data.Migrations
                 {
                     b.Navigation("GroupMemberships");
                 });
+            modelBuilder.Entity("DataMaster.Data.Entities.JabatanOrganisasi", b =>
+                {
+                    b.HasOne("DataMaster.Data.Entities.BagianOrganisasi", "Bagian")
+                        .WithMany("JabatanList")
+                        .HasForeignKey("BagianOrganisasiId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Bagian");
+                });
+
+            modelBuilder.Entity("DataMaster.Data.Entities.PenugasanJabatan", b =>
+                {
+                    b.HasOne("DataMaster.Data.Entities.Guru", "Guru")
+                        .WithMany()
+                        .HasForeignKey("GuruId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DataMaster.Data.Entities.JabatanOrganisasi", "Jabatan")
+                        .WithMany("PenugasanList")
+                        .HasForeignKey("JabatanOrganisasiId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Guru");
+
+                    b.Navigation("Jabatan");
+                });
+
+            modelBuilder.Entity("DataMaster.Data.Entities.BagianOrganisasi", b =>
+                {
+                    b.Navigation("JabatanList");
+                });
+
+            modelBuilder.Entity("DataMaster.Data.Entities.JabatanOrganisasi", b =>
+                {
+                    b.Navigation("PenugasanList");
+                });
+
 #pragma warning restore 612, 618
         }
     }

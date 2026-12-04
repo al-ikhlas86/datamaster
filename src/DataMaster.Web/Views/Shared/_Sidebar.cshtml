@@ -137,6 +137,15 @@
                         <span class="nxl-mtext">@(isPerusahaanMenu ? "Data Pegawai" : "Data Guru")</span>
                     </a>
                 </li>
+                @if (isPerusahaanMenu)
+                {
+                    <li class="nxl-item @(Aktif("struktur") ? "active" : "")">
+                        <a asp-controller="Struktur" asp-action="Index" class="nxl-link">
+                            <span class="nxl-micon"><i class="feather-git-branch"></i></span>
+                            <span class="nxl-mtext">Struktur Organisasi</span>
+                        </a>
+                    </li>
+                }
 
                 @if (isPendidikan)
                 {

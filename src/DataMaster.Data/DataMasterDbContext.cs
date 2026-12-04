@@ -34,6 +34,9 @@ public class DataMasterDbContext : DbContext
     public DbSet<AuthGroup> AuthGroups => Set<AuthGroup>();
     public DbSet<AuthGroupUser> AuthGroupUsers => Set<AuthGroupUser>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
+    public DbSet<BagianOrganisasi> BagianOrganisasi => Set<BagianOrganisasi>();
+    public DbSet<JabatanOrganisasi> JabatanOrganisasi => Set<JabatanOrganisasi>();
+    public DbSet<PenugasanJabatan> PenugasanJabatan => Set<PenugasanJabatan>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -270,6 +273,25 @@ public class DataMasterDbContext : DbContext
             e.HasKey(x => new { x.UserId, x.AuthGroupId });
             e.HasOne(x => x.User).WithMany(u => u.GroupMemberships).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.AuthGroup).WithMany(g => g.Members).HasForeignKey(x => x.AuthGroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BagianOrganisasi>(e =>
+        {
+            e.HasKey(x => x.BagianOrganisasiId);
+            e.HasIndex(x => x.Nama).IsUnique();
+        });
+
+        modelBuilder.Entity<JabatanOrganisasi>(e =>
+        {
+            e.HasKey(x => x.JabatanOrganisasiId);
+            e.HasOne(x => x.Bagian).WithMany(b => b.JabatanList).HasForeignKey(x => x.BagianOrganisasiId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PenugasanJabatan>(e =>
+        {
+            e.HasKey(x => x.PenugasanJabatanId);
+            e.HasOne(x => x.Jabatan).WithMany(j => j.PenugasanList).HasForeignKey(x => x.JabatanOrganisasiId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Guru).WithMany().HasForeignKey(x => x.GuruId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<SystemSetting>(e =>

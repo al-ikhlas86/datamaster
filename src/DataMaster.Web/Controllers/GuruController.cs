@@ -156,6 +156,13 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas, 
         if (guru is null) return NotFound($"Data {Sebutan} dengan ID {id} tidak ditemukan.");
 
         var vm = await ToFormViewModelAsync(guru);
+        if (Perusahaan)
+        {
+            var hariIni = DateOnly.FromDateTime(DateTime.Now);
+            var pegangan = await db.PenugasanJabatan.Include(p => p.Jabatan).Where(p => p.GuruId == id).OrderByDescending(p => p.Mulai).ToListAsync();
+            ViewData["JabatanSaatIni"] = pegangan.Where(p => StrukturService.Status(p.Mulai, p.Selesai, hariIni) == StatusPenugasan.Aktif)
+                .Select(p => p.Jabatan.Nama).ToList();
+        }
         return View(vm);
     }
 
