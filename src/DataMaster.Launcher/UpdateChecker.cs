@@ -88,6 +88,32 @@ public class UpdateChecker
         catch { return null; }
     }
 
+    // Pemasangan terputus (2026-12-04): penanda ditulis sebelum menyalin dan HANYA dihapus helper setelah penyalinan selesai. Selama penanda ada, staging
+    // tidak dibuang dan dipasang ulang saat aplikasi dibuka, walau berkas utama sudah terlanjur versi baru. Berkas kunci dipegang helper selama menyalin.
+    private static string BerkasPenanda => Path.Combine(DataLokal, "memasang.penanda");
+    private static string BerkasKunci => Path.Combine(DataLokal, "memasang.lock");
+
+    /// <summary>true = helper pemasang masih menyalin berkas; aplikasi jangan dijalankan dulu.</summary>
+    public static bool SedangDipasang()
+    {
+        try
+        {
+            if (!File.Exists(BerkasKunci)) return false;
+            using (new FileStream(BerkasKunci, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+            return false;
+        }
+        catch (IOException) { return true; }
+        catch { return false; }
+    }
+
+    /// <summary>Versi yang harus dipasang saat aplikasi dibuka: lebih baru dari yang terpasang, atau pemasangannya belum selesai.</summary>
+    public static string? VersiPerluDipasang()
+    {
+        var siap = BacaSiap();
+        if (siap == null) return null;
+        return File.Exists(BerkasPenanda) ? siap.Versi : VersiSiap();
+    }
+
     private static Version Terpasang() => Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0, 0);
 
     /// <summary>Versi pembaruan yang sudah diunduh lengkap dan siap diterapkan (lebih baru dari yang terpasang), atau null.</summary>
@@ -162,6 +188,7 @@ public class UpdateChecker
         if (remote <= installed)
         {
             Log($"Sudah versi terbaru ({installed} >= {remote}) - tidak ada yang diunduh.");
+            if (File.Exists(BerkasPenanda) && BacaSiap() is not null) return null; // belum selesai disalin: staging dipakai memperbaiki
             HapusStatus();         // update sebelumnya (kalau ada) sudah berhasil
             BersihkanSisaUpdate(); // unduhan/staging lama tidak dipakai lagi
             return null;
@@ -358,7 +385,7 @@ public class UpdateChecker
         if (LewatiSesiIni) return false;
         var siap = BacaSiap();
         if (siap is null) return false;
-        if (!Version.TryParse(NormalizeVersion(siap.Versi), out var v) || v <= Terpasang())
+        if (!Version.TryParse(NormalizeVersion(siap.Versi), out var v) || (v <= Terpasang() && !File.Exists(BerkasPenanda)))
         {
             BersihkanSisaUpdate(); // sudah terpasang atau penanda rusak
             return false;
@@ -410,12 +437,19 @@ public class UpdateChecker
             "    ping 127.0.0.1 -n 2 >NUL\r\n" +
             "    goto wait\r\n" +
             ")\r\n" +
-            $"robocopy \"{stagingDir}\" \"{installDir}\" /E /IS /R:15 /W:2 /NFL /NDL /NJH /NJS /NP >> \"%LOG%\" 2>&1\r\n" +
+            $"call :salin 9>\"{BerkasKunci}\"\r\n" +
+            "goto hasil\r\n" +
+            ":salin\r\n" +
+            $"robocopy \"{stagingDir}\" \"{installDir}\" /E /IS /R:15 /W:2 /NFL /NDL /NJH /NJS /NP /XF DataMaster.Launcher.exe DataMaster.Launcher.dll >> \"%LOG%\" 2>&1\r\n" +
+            "if errorlevel 8 exit /b %ERRORLEVEL%\r\n" +
+            $"robocopy \"{stagingDir}\" \"{installDir}\" DataMaster.Launcher.exe DataMaster.Launcher.dll /IS /R:15 /W:2 /NFL /NDL /NJH /NJS /NP >> \"%LOG%\" 2>&1\r\n" +
+            "exit /b %ERRORLEVEL%\r\n" +
+            ":hasil\r\n" +
             "set \"RC=%ERRORLEVEL%\"\r\n" +
             "echo [%date% %time%] robocopy kode keluar %RC% >> \"%LOG%\"\r\n" +
             "if %RC% GEQ 8 goto gagal\r\n" +
             $"rmdir /S /Q \"{stagingDir}\"\r\n" +
-            $"del /F /Q \"{BerkasSiap}\" 2>NUL\r\n" +
+            $"del /F /Q \"{BerkasSiap}\" \"{BerkasPenanda}\" \"{BerkasKunci}\" 2>NUL\r\n" +
             "echo [%date% %time%] update diterapkan, membuka aplikasi baru >> \"%LOG%\"\r\n" +
             $"start \"\" \"{exePath}\"\r\n" +
             "goto selesai\r\n" +
@@ -424,6 +458,8 @@ public class UpdateChecker
             $"start \"\" \"{exePath}\" --update-gagal\r\n" +
             ":selesai\r\n" +
             "(goto) 2>NUL & del \"%~f0\"\r\n"; // idiom: helper menghapus dirinya tanpa pesan galat "batch file cannot be found"
+        Directory.CreateDirectory(DataLokal);
+        File.WriteAllText(BerkasPenanda, siap.Versi);
         File.WriteAllText(scriptPath, script);
 
         Process.Start(new ProcessStartInfo

@@ -43,6 +43,14 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Ikon diklik lagi selagi helper menyalin pembaruan: jangan ikut menjalankan (berkas akan terkunci dan pemasangan gagal).
+        if (UpdateChecker.SedangDipasang())
+        {
+            MessageBox.Show("Pembaruan Data Master sedang dipasang. Tunggu sebentar, aplikasi akan terbuka sendiri. Jangan matikan PC.", "Data Master", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
+
         if (!AmbilKunciSatuInstance())
         {
             MessageBox.Show("Data Master sudah terbuka atau sedang memperbarui diri.\n\nTunggu sampai selesai (jangan buka lagi), atau cek jendela Data Master yang sudah ada di taskbar.",
@@ -74,7 +82,7 @@ public partial class App : Application
         // Pembaruan yang SUDAH diunduh lengkap (pengguna memilih "Nanti" sebelumnya): terapkan sekarang, cepat dan tanpa jaringan. Pemeriksaan dan unduhan baru
         // TIDAK lagi di sini: berjalan di latar belakang dari MainWindow (juga untuk PC yang wizard-nya sudah selesai) supaya aplikasi langsung bisa dipakai
         // walau jaringan lambat. PC yang baru diinstal dan belum menyelesaikan wizard memeriksa update begitu MainWindow terbuka pertama kali.
-        if (!UpdateChecker.LewatiSesiIni && UpdateChecker.VersiSiap() is { } versiSiap)
+        if (!UpdateChecker.LewatiSesiIni && UpdateChecker.VersiPerluDipasang() is { } versiSiap)
         {
             var splash = new UpdateSplashWindow();
             splash.Show();
