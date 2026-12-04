@@ -29,5 +29,8 @@ public class InstallTypeService(IOptions<AppOptions> options, IHttpContextAccess
 
     public bool IsPendidikanModuleActive() => EffectiveInstallType() == "pendidikan";
 
+    // Nama yang tampil di judul, footer, dan halaman masuk: edisi perusahaan tidak memakai nama sekolah.
+    public string NamaInstansi => IsPendidikanModuleActive() ? "SDIT AL IKHLAS 86" : "AL IKHLAS 86";
+
     public void SetDevPreview(string type) => httpContextAccessor.HttpContext?.Session.SetString(SessionKey, type);
 }

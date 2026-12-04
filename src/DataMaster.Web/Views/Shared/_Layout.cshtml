@@ -1,3 +1,4 @@
+@inject DataMaster.Web.Services.InstallTypeService Merek
 <!DOCTYPE html>
 <html lang="id">
 
@@ -5,11 +6,11 @@
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content="Sistem Data Master SDIT AL IKHLAS 86">
+    <meta name="description" content="Sistem Data Master @Merek.NamaInstansi">
 
     @* Title SENGAJA STATIS (tidak berubah per halaman) - port PERSIS
        app/Views/templates/index.php, keputusan desain PHP asli, bukan celah. *@
-    <title>Sistem Arsip Data - SDIT AL IKHLAS 86</title>
+    <title>Sistem Arsip Data - @Merek.NamaInstansi</title>
 
     <script>
         (function () {
@@ -143,7 +144,7 @@
             <footer class="nxl-footer">
                 <div class="footer-wrapper" style="display:flex; justify-content:center; align-items:center; padding:14px 20px; border-top:1px solid rgba(0,0,0,.08);">
                     <p class="fs-11 text-muted mb-0" style="letter-spacing:.3px;">
-                        &copy; @DateTime.Now.Year <span style="font-weight:600;">SDIT AL IKHLAS 86</span>. Data Master.
+                        &copy; @DateTime.Now.Year <span style="font-weight:600;">@Merek.NamaInstansi</span>. Data Master.
                     </p>
                 </div>
             </footer>

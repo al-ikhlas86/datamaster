@@ -1,4 +1,5 @@
 @model DataMaster.Web.Models.Auth.LoginInput
+@inject DataMaster.Web.Services.InstallTypeService Merek
 @{
     Layout = null;
     ViewData["Title"] = "Masuk";
@@ -9,7 +10,7 @@
     <meta charset="utf-8">
     <meta http-equiv="x-ua-compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Masuk - Sistem Arsip Data SDIT AL IKHLAS 86</title>
+    <title>Masuk - Sistem Arsip Data @Merek.NamaInstansi</title>
     <script>
         (function () {
             var html = document.documentElement;
@@ -40,7 +41,7 @@
             <div class="auth-cover-card-wrapper">
                 <div class="auth-cover-card p-sm-5">
                     <h2 class="fs-20 fw-bolder mb-4">Masuk</h2>
-                    <h4 class="fs-13 fw-bold mb-2">Data Master SDIT AL IKHLAS 86</h4>
+                    <h4 class="fs-13 fw-bold mb-2">Data Master @Merek.NamaInstansi</h4>
                     <p class="fs-12 fw-medium text-muted">Selamat datang kembali! Silahkan login ke akun Anda.</p>
 
                     @if (!ViewData.ModelState.IsValid)
