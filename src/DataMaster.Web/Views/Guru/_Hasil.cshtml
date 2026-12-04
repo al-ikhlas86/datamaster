@@ -1,5 +1,8 @@
 @model DataMaster.Web.Models.Guru.GuruIndexViewModel
+@inject DataMaster.Web.Services.InstallTypeService Edisi
 @{
+    var perusahaan = !Edisi.IsPendidikanModuleActive();
+    var sebutan = perusahaan ? "pegawai" : "guru/pegawai";
     string LabelJabatan(string j) => j switch { "guru_kelas" => "Guru Kelas", "guru_bidang" => "Guru Bidang", _ => "Karyawan" };
 }
 
@@ -14,7 +17,7 @@
 }
 
 <div class="d-flex align-items-center justify-content-between mb-2 d-none" id="bulkDeleteToolbar">
-    <span><span id="bulkDeleteCount">0</span> guru/pegawai dipilih</span>
+    <span><span id="bulkDeleteCount">0</span> @sebutan dipilih</span>
     <div class="d-flex align-items-center gap-2">
         <select class="form-select form-select-sm" name="status_keluar" form="formBulkDelete">
             <option value="">-- Tidak dipilih --</option>
@@ -28,13 +31,13 @@
 
 <div class="table-responsive">
     <table class="table table-hover align-middle">
-        <thead><tr><th style="width:2rem"><input type="checkbox" id="checkAll" /></th><th>No</th><th>Nama</th><th>JK</th><th>Jabatan</th><th>Kelas/Wali</th><th>No. HP</th><th>Aksi</th></tr></thead>
+        <thead><tr><th style="width:2rem"><input type="checkbox" id="checkAll" /></th><th>No</th><th>Nama</th><th>JK</th>@if (!perusahaan) { <th>Jabatan</th><th>Kelas/Wali</th> }<th>No. HP</th><th>Aksi</th></tr></thead>
         <tbody>
         @if (Model.Rows.Count == 0)
         {
-            <tr><td colspan="8" class="text-center text-muted py-4">
-                @if (Model.Keyword != "") { <text>Tidak ada guru/pegawai yang cocok dengan pencarian "@Model.Keyword".</text> }
-                else { <text>Belum ada data guru/pegawai. <a asp-action="Create">Tambah sekarang</a>.</text> }
+            <tr><td colspan="@(perusahaan ? 6 : 8)" class="text-center text-muted py-4">
+                @if (Model.Keyword != "") { <text>Tidak ada @sebutan yang cocok dengan pencarian "@Model.Keyword".</text> }
+                else { <text>Belum ada data @sebutan. <a asp-action="Create">Tambah sekarang</a>.</text> }
             </td></tr>
         }
         else
@@ -47,8 +50,11 @@
                     <td>@(no++)</td>
                     <td><a asp-action="Detail" asp-route-id="@g.GuruId">@g.Nama</a></td>
                     <td>@(g.JenisKelamin ?? "-")</td>
-                    <td>@LabelJabatan(g.Jabatan)</td>
-                    <td>@(g.NamaKelasWali ?? "-")</td>
+                    @if (!perusahaan)
+                    {
+                        <td>@LabelJabatan(g.Jabatan)</td>
+                        <td>@(g.NamaKelasWali ?? "-")</td>
+                    }
                     <td>@(g.NoHandphone ?? "-")</td>
                     <td>
                         <a asp-action="Detail" asp-route-id="@g.GuruId" class="btn btn-sm btn-outline-info">Detail</a>
@@ -83,9 +89,9 @@
 
 <div class="modal fade" id="modalHapusSatu" tabindex="-1">
     <div class="modal-dialog"><div class="modal-content">
-        <div class="modal-header"><h5 class="modal-title">Hapus Guru?</h5></div>
+        <div class="modal-header"><h5 class="modal-title">Hapus @(perusahaan ? "Pegawai" : "Guru")?</h5></div>
         <div class="modal-body">
-            <p>Data guru <strong id="modalNamaGuru"></strong> akan dihapus secara permanen.</p>
+            <p>Data @(perusahaan ? "pegawai" : "guru") <strong id="modalNamaGuru"></strong> akan dihapus secara permanen.</p>
             <select class="form-select" id="modalStatusKeluar">
                 <option value="">-- Tidak dipilih --</option>
                 <option value="purna_bakti">Purna Bakti / Pensiun</option>

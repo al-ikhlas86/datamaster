@@ -1,7 +1,8 @@
 @using DataMaster.Web.Models.Guru
 @model GuruImportPreviewSession
+@inject DataMaster.Web.Services.InstallTypeService Edisi
 @{
-    ViewData["Title"] = "Preview Import Guru";
+    ViewData["Title"] = Edisi.IsPendidikanModuleActive() ? "Preview Import Guru" : "Preview Import Pegawai";
     string LabelJabatan(string? j) => j switch { "karyawan" => "Karyawan", _ => "Guru" };
 }
 

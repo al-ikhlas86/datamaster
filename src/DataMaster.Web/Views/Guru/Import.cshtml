@@ -1,9 +1,11 @@
 @using System.Text.Json
+@inject DataMaster.Web.Services.InstallTypeService Edisi
 @{
-    ViewData["Title"] = "Import Data Guru";
+    var perusahaan = !Edisi.IsPendidikanModuleActive();
+    ViewData["Title"] = perusahaan ? "Import Data Pegawai" : "Import Data Guru";
 }
 
-<h3 class="mb-3">Import Data Guru</h3>
+<h3 class="mb-3">@ViewData["Title"]</h3>
 
 @if (TempData["import_errors"] is string errJson)
 {
@@ -19,7 +21,7 @@
 }
 
 <div class="alert alert-info">
-    <strong>Urutan kolom wajib tetap:</strong> Nama | Jenis Kelamin (opsional) | Jabatan (opsional) | Gelar Terakhir (opsional) | No HP
+    <strong>Urutan kolom wajib tetap:</strong> @(perusahaan ? "Nama | Jenis Kelamin (opsional) | Gelar Terakhir (opsional) | No HP" : "Nama | Jenis Kelamin (opsional) | Jabatan (opsional) | Gelar Terakhir (opsional) | No HP")
     <ul class="mb-0 mt-2">
         <li>File ini bisa berisi campuran data baru &amp; koreksi data lama sekaligus - kalau No HP di suatu baris sudah dipakai data yang MASIH AKTIF, baris itu otomatis dianggap koreksi (kolom yang dikosongkan tidak akan diubah). No HP milik data yang sudah diarsipkan tetap bebas dipakai ulang untuk data baru.</li>
         <li>Sebelum benar-benar tersimpan, akan ada halaman Preview yang menampilkan mana baris baru &amp; mana baris koreksi (beserta perubahannya) - Anda konfirmasi dulu baru diterapkan.</li>
@@ -29,7 +31,7 @@
 <div class="row g-3">
     <div class="col-md-5">
         <div class="card"><div class="card-body text-center">
-            <p>Download template Excel untuk memudahkan input data guru</p>
+            <p>Download template Excel untuk memudahkan input data @(perusahaan ? "pegawai" : "guru")</p>
             <a asp-action="DownloadTemplate" class="btn btn-success btn-lg">Download Template XLSX</a>
         </div></div>
     </div>

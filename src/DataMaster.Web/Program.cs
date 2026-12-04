@@ -219,6 +219,11 @@ using (var scope = app.Services.CreateScope())
     // panggil Migrate() krn EF Core migration sudah idempotent per-migrasi.
     var db = scope.ServiceProvider.GetRequiredService<DataMasterDbContext>();
     db.Database.Migrate();
+    // Edisi Perusahaan hanya mengenal pegawai: data lama yang terlanjur tersimpan sebagai guru (bawaan formulir sebelum v1.11.6) diperbaiki,
+    // karena dashboard dan sinkron perusahaan hanya menghitung "karyawan".
+    if (string.Equals(builder.Configuration["AppSettings:InstallType"], "perusahaan", StringComparison.OrdinalIgnoreCase))
+        db.Guru.Where(g => g.Jabatan != DataMaster.Data.JabatanGuru.karyawan)
+            .ExecuteUpdate(s => s.SetProperty(g => g.Jabatan, DataMaster.Data.JabatanGuru.karyawan));
 }
 
 // Configure the HTTP request pipeline.

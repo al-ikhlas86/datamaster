@@ -1,12 +1,14 @@
 @model DataMaster.Web.Models.Guru.GuruFormViewModel
+@inject DataMaster.Web.Services.InstallTypeService Edisi
 @{
+    var perusahaan = !Edisi.IsPendidikanModuleActive();
     string Err(string key) => Model.Errors.TryGetValue(key, out var v) ? v : "";
     string Cls(string key) => Model.Errors.ContainsKey(key) ? "is-invalid" : "";
 }
 
 <div class="card mb-3">
     <div class="card-body">
-        @if (Model.IsEdit)
+        @if (Model.IsEdit && !perusahaan)
         {
             <div class="mb-3">
                 <label class="form-label">Wali Kelas</label>
@@ -44,6 +46,12 @@
             <input type="text" name="Nip" class="form-control @Cls("Nip")" value="@Model.Input.Nip" />
             <div class="invalid-feedback">@Err("Nip")</div>
         </div>
+        @if (perusahaan)
+        {
+            <input type="hidden" name="Jabatan" value="karyawan" />
+        }
+        else
+        {
         <div class="mb-3">
             <label class="form-label">Jabatan *</label>
             <select name="Jabatan" class="form-select @Cls("Jabatan")" required>
@@ -66,6 +74,7 @@
             <input type="text" name="MataPelajaran" class="form-control @Cls("MataPelajaran")" value="@Model.Input.MataPelajaran" />
             <div class="form-text">Catatan bebas saja — penugasan mapel resmi diatur di menu Guru Pengampu.</div>
         </div>
+        }
         <div class="mb-3">
             <label class="form-label">Gelar Terakhir</label>
             <input type="text" name="GelarTerakhir" class="form-control @Cls("GelarTerakhir")" value="@Model.Input.GelarTerakhir" />

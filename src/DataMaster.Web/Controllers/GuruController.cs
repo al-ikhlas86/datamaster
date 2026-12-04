@@ -13,16 +13,20 @@ using Microsoft.EntityFrameworkCore;
 namespace DataMaster.Web.Controllers;
 
 // Port 1:1 dari app/Controllers/Guru.php - lihat 02-guru-kelas-struktur.md §3-4.
-// LINGKUP: install_type "perusahaan" BELUM didukung di porting ini (tidak ada
-// pengaturan install_type sama sekali) - controller ini SELALU berperilaku seperti
-// instalasi "pendidikan" (semua jabatan diizinkan, label "Data Guru & Pegawai").
+// EDISI (2026-12-04): di Edisi Perusahaan semua orang adalah pegawai (jabatan DB selalu "karyawan"), tanpa istilah/kolom guru, wali kelas, atau mapel.
+// Dashboard dan sinkron perusahaan hanya menghitung "karyawan", jadi jabatan lain tidak boleh pernah tersimpan di edisi itu.
 // Wali Kelas dibaca dari tabel WaliKelas (skema sudah ada) walau UI penetapannya
 // belum dibangun - jadi kolom ini akan selalu kosong sampai modul PenugasanMengajar
 // dibuat, TAPI logic baca & guard di sini sudah benar sejak sekarang (forward-compatible).
 [Authorize(Roles = "admin")]
 [Route("guru")]
-public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) : Controller
+public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas, InstallTypeService edisi) : Controller
 {
+    private bool Perusahaan => !edisi.IsPendidikanModuleActive();
+    private string Sebutan => Perusahaan ? "pegawai" : "guru";
+    private string SebutanUmum => Perusahaan ? "pegawai" : "guru/pegawai";
+    private string[] Kolom => Perusahaan ? ["NAMA", "JENIS KELAMIN", "GELAR TERAKHIR", "NO HP"] : ExpectedHeaders;
+
     private static readonly int[] AllowedPerPage = [50, 100, 150, 200];
     private static readonly string[] StatusKeluarValid = ["purna_bakti", "resign", "diberhentikan"];
     private static readonly string[] ExpectedHeaders = ["NAMA", "JENIS KELAMIN", "JABATAN", "GELAR TERAKHIR", "NO HP"];
@@ -112,7 +116,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
     // --------------------------------------------------------------- Create
 
     [HttpGet("create")]
-    public IActionResult Create() => View(new GuruFormViewModel());
+    public IActionResult Create() => View(new GuruFormViewModel { Input = new GuruFormInput { Jabatan = Perusahaan ? "karyawan" : "guru" } });
 
     [HttpPost("store")]
     public async Task<IActionResult> Store(GuruFormInput input)
@@ -123,7 +127,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
             return View("Create", new GuruFormViewModel { Input = input, Errors = errors });
         }
 
-        var jabatan = input.Jabatan == "karyawan" ? JabatanGuru.karyawan : JabatanGuru.guru_bidang;
+        var jabatan = Perusahaan || input.Jabatan == "karyawan" ? JabatanGuru.karyawan : JabatanGuru.guru_bidang;
         var guru = new Data.Entities.Guru
         {
             Nama = input.Nama.Trim(),
@@ -139,7 +143,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
         db.Guru.Add(guru);
         await db.SaveChangesAsync();
 
-        TempData["message"] = "Data guru berhasil ditambahkan.";
+        TempData["message"] = $"Data {Sebutan} berhasil ditambahkan.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -149,7 +153,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
     public async Task<IActionResult> Detail(int id)
     {
         var guru = await db.Guru.FindAsync(id);
-        if (guru is null) return NotFound($"Guru dengan ID {id} tidak ditemukan.");
+        if (guru is null) return NotFound($"Data {Sebutan} dengan ID {id} tidak ditemukan.");
 
         var vm = await ToFormViewModelAsync(guru);
         return View(vm);
@@ -179,7 +183,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
     public async Task<IActionResult> Update(int id, GuruFormInput input)
     {
         var guru = await db.Guru.FindAsync(id);
-        if (guru is null) return NotFound($"Guru dengan ID {id} tidak ditemukan.");
+        if (guru is null) return NotFound($"Data {Sebutan} dengan ID {id} tidak ditemukan.");
 
         var errors = await ValidateFormAsync(input, excludeId: id);
         if (errors.Count > 0)
@@ -193,13 +197,13 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
         // jabatanForm==='karyawan' -> karyawan. Else ('guru' dipilih) -> PERTAHANKAN
         // guru_kelas/guru_bidang yang SUDAH ADA (nilai lama TIDAK PERNAH diketik ulang
         // manual, derivasi otomatis dari Kelola Kelas) - lihat §3.7.
-        var jabatanBaru = input.Jabatan == "karyawan"
+        var jabatanBaru = Perusahaan || input.Jabatan == "karyawan"
             ? JabatanGuru.karyawan
             : (guru.Jabatan == JabatanGuru.karyawan ? JabatanGuru.guru_bidang : guru.Jabatan);
 
         // Guard: guru masih tercatat wali kelas TAPI jabatan baru bukan guru_kelas/guru_bidang -> TOLAK.
         var namaKelasWali = await GetNamaKelasWaliAsync(id);
-        if (namaKelasWali is not null && jabatanBaru is not (JabatanGuru.guru_kelas or JabatanGuru.guru_bidang))
+        if (!Perusahaan && namaKelasWali is not null && jabatanBaru is not (JabatanGuru.guru_kelas or JabatanGuru.guru_bidang))
         {
             TempData["error"] = $"{guru.Nama} masih tercatat sbg wali kelas {namaKelasWali}. Tetapkan wali kelas pengganti dulu di menu Kelola Kelas sebelum mengubah jabatannya.";
             return RedirectToAction(nameof(Detail), new { id });
@@ -217,7 +221,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
         guru.StatusAktif = input.StatusAktif;
 
         await db.SaveChangesAsync();
-        TempData["message"] = "Data guru berhasil diperbarui.";
+        TempData["message"] = $"Data {Sebutan} berhasil diperbarui.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -227,7 +231,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
     public async Task<IActionResult> Delete(int id, string? status_keluar)
     {
         var guru = await db.Guru.FindAsync(id);
-        if (guru is null) return NotFound($"Guru dengan ID {id} tidak ditemukan.");
+        if (guru is null) return NotFound($"Data {Sebutan} dengan ID {id} tidak ditemukan.");
 
         guru.StatusAktif = false;
         if (StatusKeluarValid.Contains(status_keluar))
@@ -236,7 +240,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
         }
         await db.SaveChangesAsync();
 
-        TempData["message"] = $"Data guru {guru.Nama} berhasil dinonaktifkan.";
+        TempData["message"] = $"Data {Sebutan} {guru.Nama} berhasil dinonaktifkan.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -259,7 +263,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
         }
         await db.SaveChangesAsync();
 
-        TempData["message"] = $"{guruList.Count} data guru berhasil dinonaktifkan.";
+        TempData["message"] = $"{guruList.Count} data {Sebutan} berhasil dinonaktifkan.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -316,20 +320,20 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
     public IActionResult DownloadTemplate()
     {
         using var wb = new XLWorkbook();
-        var ws = wb.Worksheets.Add("Guru");
-        var headers = new[] { "Nama", "Jenis Kelamin", "Jabatan", "Gelar Terakhir", "No HP" };
+        var ws = wb.Worksheets.Add(Perusahaan ? "Pegawai" : "Guru");
+        string[] headers = Perusahaan ? ["Nama", "Jenis Kelamin", "Gelar Terakhir", "No HP"] : ["Nama", "Jenis Kelamin", "Jabatan", "Gelar Terakhir", "No HP"];
         for (var i = 0; i < headers.Length; i++) ws.Cell(1, i + 1).Value = headers[i];
         // Kolom No HP (E) DIPAKSA format Text ("@") - lihat catatan lengkap di
         // SiswaController.DownloadTemplate(), masalah & alasan yang sama persis
         // (angka 0 di depan hilang kalau kolom dibiarkan format Angka biasa).
-        ws.Range("E2:E1000").Style.NumberFormat.Format = "@";
-        var c1 = new[] { "Rudi", "L", "Guru", "S1", "081234560001" };
-        var c2 = new[] { "Siti Aisyah", "P", "Karyawan", "", "081234560002" };
+        ws.Range(Perusahaan ? "D2:D1000" : "E2:E1000").Style.NumberFormat.Format = "@";
+        string[] c1 = Perusahaan ? ["Rudi", "L", "S1", "081234560001"] : ["Rudi", "L", "Guru", "S1", "081234560001"];
+        string[] c2 = Perusahaan ? ["Siti Aisyah", "P", "", "081234560002"] : ["Siti Aisyah", "P", "Karyawan", "", "081234560002"];
         for (var i = 0; i < c1.Length; i++) { ws.Cell(2, i + 1).Value = c1[i]; ws.Cell(3, i + 1).Value = c2[i]; }
 
         using var stream = new MemoryStream();
         wb.SaveAs(stream);
-        return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "template_import_guru.xlsx");
+        return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", Perusahaan ? "template_import_pegawai.xlsx" : "template_import_guru.xlsx");
     }
 
     [HttpPost("process-import")]
@@ -359,7 +363,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
             using var wb = new XLWorkbook(stream);
             var ws = wb.Worksheets.First();
             rows = ws.RowsUsed()
-                .Select(row => (row.RowNumber(), Enumerable.Range(1, ExpectedHeaders.Length).Select(i => row.Cell(i).GetString().Trim()).ToArray()))
+                .Select(row => (row.RowNumber(), Enumerable.Range(1, Kolom.Length).Select(i => row.Cell(i).GetString().Trim()).ToArray()))
                 .ToList();
         }
         catch (Exception ex)
@@ -375,9 +379,9 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
         }
 
         var actualHeaders = rows[0].Cells.Select(NormalizeHeader).ToArray();
-        if (!actualHeaders.SequenceEqual(ExpectedHeaders))
+        if (!actualHeaders.SequenceEqual(Kolom))
         {
-            TempData["error"] = "Urutan kolom tidak sesuai template terbaru. Download ulang template guru sebelum mengimpor.";
+            TempData["error"] = "Urutan kolom tidak sesuai template terbaru. Download ulang template sebelum mengimpor.";
             return RedirectToAction(nameof(Import));
         }
 
@@ -392,9 +396,9 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
 
             var nama = Cell(1);
             var jkRaw = Cell(2);
-            var jabatanRaw = Cell(3);
-            var gelar = Cell(4);
-            var phone = Regex.Replace(Cell(5), @"\D+", "");
+            var jabatanRaw = Perusahaan ? "" : Cell(3);
+            var gelar = Cell(Perusahaan ? 3 : 4);
+            var phone = Regex.Replace(Cell(Perusahaan ? 4 : 5), @"\D+", "");
 
             if (nama == "" && phone == "") continue;
             if (nama == "") { preview.Errors.Add($"Baris {rowNum}: Nama wajib diisi."); preview.ErrorCount++; continue; }
@@ -411,7 +415,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
                 preview.ErrorCount++; continue;
             }
 
-            var jabatan = NormalizeJabatanImport(jabatanRaw);
+            var jabatan = Perusahaan ? "karyawan" : NormalizeJabatanImport(jabatanRaw);
             if (jabatan is null)
             {
                 preview.Errors.Add($"Baris {rowNum}: Jabatan cuma boleh 'Guru' atau 'Karyawan' (boleh dikosongkan, default Guru).");
@@ -433,9 +437,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
                 }
                 Track("nama", existing.Nama, nama);
                 if (jkRaw != "") Track("jenis_kelamin", existing.JenisKelamin?.ToString(), jk);
-                // jabatan ikut diubah HANYA kalau kolom Excel diisi - isPerusahaan
-                // (selalu memaksa jabatan) tidak relevan di lingkup porting ini
-                // (install_type "perusahaan" belum didukung) - §3.12.
+                // jabatan ikut diubah HANYA kalau kolom Excel diisi (Edisi Perusahaan tidak punya kolom jabatan) - §3.12.
                 if (jabatanRaw != "") Track("jabatan", existing.Jabatan.ToString(), jabatan);
                 if (gelar != "") Track("gelar_terakhir", existing.GelarTerakhir, gelar);
 
@@ -539,9 +541,9 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
 
         HttpContext.Session.Remove(PreviewSessionKey);
 
-        var message = $"Berhasil import {inserted} guru baru.";
-        if (updated > 0) message += $" {updated} guru lama diperbarui.";
-        if (inserted > 0) message += " Lanjutkan ke menu \"Kelola Kelas\" utk menetapkan wali kelas, dan \"Guru Pengampu\" utk mata pelajaran resminya.";
+        var message = $"Berhasil import {inserted} {Sebutan} baru.";
+        if (updated > 0) message += $" {updated} {Sebutan} lama diperbarui.";
+        if (inserted > 0 && !Perusahaan) message += " Lanjutkan ke menu \"Kelola Kelas\" utk menetapkan wali kelas, dan \"Guru Pengampu\" utk mata pelajaran resminya.";
         TempData["message"] = message;
         if (preview.Errors.Count > 0) TempData["import_errors"] = JsonSerializer.Serialize(preview.Errors);
         return RedirectToAction(nameof(Index));
@@ -586,7 +588,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
         {
             if (input.Nip.Length > 30) e["Nip"] = "NIP maksimal 30 karakter.";
             else if (!IsNumericLike(input.Nip)) e["Nip"] = "NIP hanya boleh berisi angka.";
-            else if (await db.Guru.AnyAsync(g => g.Nip == input.Nip && g.GuruId != (excludeId ?? 0))) e["Nip"] = "NIP ini sudah dipakai guru/pegawai lain.";
+            else if (await db.Guru.AnyAsync(g => g.Nip == input.Nip && g.GuruId != (excludeId ?? 0))) e["Nip"] = $"NIP ini sudah dipakai {SebutanUmum} lain.";
         }
 
         var noHp = (input.NoHandphone ?? "").Trim();
@@ -596,7 +598,7 @@ public class GuruController(DataMasterDbContext db, WaliKelasService waliKelas) 
         else if (!IsNumericLike(digits)) e["NoHandphone"] = "No. Handphone hanya boleh berisi angka.";
         else if (await db.Guru.AnyAsync(g => g.NoHandphone == digits && g.StatusAktif && g.GuruId != (excludeId ?? 0)))
         {
-            e["NoHandphone"] = "No. Handphone sudah digunakan guru/pegawai lain yang masih aktif.";
+            e["NoHandphone"] = $"No. Handphone sudah digunakan {SebutanUmum} lain yang masih aktif.";
         }
 
         var nama = (input.Nama ?? "").Trim();

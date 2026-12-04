@@ -1,5 +1,7 @@
 @model List<DataMaster.Web.Models.Guru.GuruPrintRow>
+@inject DataMaster.Web.Services.InstallTypeService Edisi
 @{
+    var perusahaan = !Edisi.IsPendidikanModuleActive();
     Layout = null;
     string LabelJabatan(string j) => j switch { "guru_kelas" => "Guru Kelas", "guru_bidang" => "Guru Bidang", _ => "Karyawan" };
 }
@@ -7,7 +9,7 @@
 <html lang="id">
 <head>
     <meta charset="utf-8" />
-    <title>Data Guru &amp; Pegawai - SDIT AL IKHLAS 86</title>
+    <title>@(perusahaan ? "Data Pegawai" : "Data Guru & Pegawai - SDIT AL IKHLAS 86")</title>
     <style>
         body { font-family: Arial, sans-serif; font-size: 11px; margin: 20px; }
         h1, h2, p { text-align: center; margin: 2px 0; }
@@ -23,15 +25,15 @@
         <button onclick="window.print()">🖨 Cetak Sekarang</button>
         <button onclick="window.close()">✕ Tutup</button>
     </div>
-    <h1>SDIT AL IKHLAS 86</h1>
-    <h2>Daftar Data Guru &amp; Pegawai</h2>
+    <h1>@(perusahaan ? "AL IKHLAS 86" : "SDIT AL IKHLAS 86")</h1>
+    <h2>@(perusahaan ? "Daftar Data Pegawai" : "Daftar Data Guru & Pegawai")</h2>
     <p>Dicetak pada: @DateTime.Now.ToString("dd MMMM yyyy HH:mm") | Total: @Model.Count orang</p>
     <table>
-        <thead><tr><th>No</th><th>Nama Lengkap</th><th>NIP</th><th>JK</th><th>Jabatan</th><th>Kelas/Wali</th><th>Mata Pelajaran</th><th>No. HP</th><th>Alamat</th></tr></thead>
+        <thead><tr><th>No</th><th>Nama Lengkap</th><th>NIP</th><th>JK</th>@if (!perusahaan) { <th>Jabatan</th><th>Kelas/Wali</th><th>Mata Pelajaran</th> }<th>No. HP</th><th>Alamat</th></tr></thead>
         <tbody>
         @if (Model.Count == 0)
         {
-            <tr><td colspan="9" style="text-align:center">Tidak ada data.</td></tr>
+            <tr><td colspan="@(perusahaan ? 6 : 9)" style="text-align:center">Tidak ada data.</td></tr>
         }
         else
         {
@@ -40,8 +42,11 @@
             {
                 <tr>
                     <td>@(no++)</td><td>@g.Nama</td><td>@(g.Nip ?? "-")</td><td>@(g.JenisKelamin ?? "-")</td>
-                    <td>@LabelJabatan(g.Jabatan)</td><td>@(g.NamaKelasWali ?? "-")</td>
-                    <td>@(g.MataPelajaran ?? "-")</td><td>@(g.NoHandphone ?? "-")</td><td>@(g.Alamat ?? "-")</td>
+                    @if (!perusahaan)
+                    {
+                        <td>@LabelJabatan(g.Jabatan)</td><td>@(g.NamaKelasWali ?? "-")</td><td>@(g.MataPelajaran ?? "-")</td>
+                    }
+                    <td>@(g.NoHandphone ?? "-")</td><td>@(g.Alamat ?? "-")</td>
                 </tr>
             }
         }

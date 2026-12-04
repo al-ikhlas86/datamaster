@@ -1,26 +1,30 @@
 @model DataMaster.Web.Models.Guru.GuruIndexViewModel
+@inject DataMaster.Web.Services.InstallTypeService Edisi
 @{
-    ViewData["Title"] = "Data Guru & Pegawai";
+    ViewData["Title"] = Edisi.IsPendidikanModuleActive() ? "Data Guru & Pegawai" : "Data Pegawai";
 }
 
 @section PageActions {
     <div class="d-flex gap-2">
         <a asp-action="Print" target="_blank" class="btn btn-outline-secondary btn-action"><i class="feather-printer me-1"></i> Print</a>
         <a asp-action="Import" class="btn btn-outline-success btn-action"><i class="feather-upload me-1"></i> Import Excel</a>
-        <a asp-action="Create" class="btn btn-primary btn-action"><i class="feather-plus me-1"></i> Tambah Guru</a>
+        <a asp-action="Create" class="btn btn-primary btn-action"><i class="feather-plus me-1"></i> Tambah @(Edisi.IsPendidikanModuleActive() ? "Guru" : "Pegawai")</a>
     </div>
 }
 
 <div class="row g-3 mb-3">
     <div class="col-md-3"><div class="card text-center"><div class="card-body"><div class="text-muted small">Total</div><div class="fs-4 fw-bold">@Model.Total</div></div></div></div>
-    <div class="col-md-3"><div class="card text-center"><div class="card-body"><div class="text-muted small">Wali Kelas</div><div class="fs-4 fw-bold">@Model.TotalGuruKelas</div></div></div></div>
-    <div class="col-md-3"><div class="card text-center"><div class="card-body"><div class="text-muted small">Guru Bidang</div><div class="fs-4 fw-bold">@Model.TotalGuruBidang</div></div></div></div>
-    <div class="col-md-3"><div class="card text-center"><div class="card-body"><div class="text-muted small">Karyawan</div><div class="fs-4 fw-bold">@Model.TotalKaryawan</div></div></div></div>
+    @if (Edisi.IsPendidikanModuleActive())
+    {
+        <div class="col-md-3"><div class="card text-center"><div class="card-body"><div class="text-muted small">Wali Kelas</div><div class="fs-4 fw-bold">@Model.TotalGuruKelas</div></div></div></div>
+        <div class="col-md-3"><div class="card text-center"><div class="card-body"><div class="text-muted small">Guru Bidang</div><div class="fs-4 fw-bold">@Model.TotalGuruBidang</div></div></div></div>
+        <div class="col-md-3"><div class="card text-center"><div class="card-body"><div class="text-muted small">Karyawan</div><div class="fs-4 fw-bold">@Model.TotalKaryawan</div></div></div></div>
+    }
 </div>
 
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <strong>Data Guru &amp; Pegawai Aktif</strong>
+        <strong>@(Edisi.IsPendidikanModuleActive() ? "Data Guru & Pegawai Aktif" : "Data Pegawai Aktif")</strong>
         <div class="d-flex align-items-center gap-2">
             <div class="input-group input-group-sm" style="width:280px">
                 <input type="text" id="searchInput" class="form-control" placeholder="Cari nama, NIP, atau No. HP..." value="@Model.Keyword" />
@@ -111,7 +115,7 @@
 
             document.getElementById('formBulkDelete').addEventListener('submit', function (e) {
                 var n = hasil.querySelectorAll('.js-row-check:checked').length;
-                if (n === 0 || !confirm(n + ' data guru/pegawai yang dipilih akan dihapus secara permanen. Lanjutkan?')) e.preventDefault();
+                if (n === 0 || !confirm(n + ' data @(Edisi.IsPendidikanModuleActive() ? "guru/pegawai" : "pegawai") yang dipilih akan dihapus secara permanen. Lanjutkan?')) e.preventDefault();
             });
         })();
     </script>

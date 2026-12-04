@@ -1,9 +1,10 @@
 @model DataMaster.Web.Models.Guru.GuruFormViewModel
+@inject DataMaster.Web.Services.InstallTypeService Edisi
 @{
-    ViewData["Title"] = "Tambah Data Guru";
+    ViewData["Title"] = Edisi.IsPendidikanModuleActive() ? "Tambah Data Guru" : "Tambah Data Pegawai";
 }
 
-<h3 class="mb-3">Tambah Data Guru / Pegawai</h3>
+<h3 class="mb-3">@(Edisi.IsPendidikanModuleActive() ? "Tambah Data Guru / Pegawai" : "Tambah Data Pegawai")</h3>
 
 <form asp-action="Store" method="post">
     <partial name="_Form" model="Model" />

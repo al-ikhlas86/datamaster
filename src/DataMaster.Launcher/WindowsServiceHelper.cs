@@ -238,7 +238,7 @@ public static class WindowsServiceHelper
             // sc.exe create BUTUH quote ganda persis di sekitar binPath (spasi di
             // "Program Files" dkk) - format SPESIFIK sc.exe: `binPath= "..."`
             // (spasi setelah "=" WAJIB, kuirk lama sc.exe, BUKAN typo).
-            var createArgs = $"create {ServiceName} binPath= \"{webExePath}\" start= auto DisplayName= \"Data Master - Server Data Sekolah\"";
+            var createArgs = $"create {ServiceName} binPath= \"{webExePath}\" start= auto DisplayName= \"Data Master - Server\"";
             if (!RunElevated("sc.exe", createArgs)) return false;
 
             // Recovery: restart otomatis kalau service crash - jaring pengaman
