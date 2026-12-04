@@ -18,3 +18,6 @@ Repo PUBLIK: jangan menulis rahasia, token, atau detail infrastruktur di sini. K
 - Perubahan yang menyentuh format sinkron harus menaikkan `ProtocolVersion` agar PC mengirim ulang sekali.
 - Skrip PowerShell/Windows Service diuji di folder tiruan dulu; jangan menyentuh layanan asli di laptop.
 - Data Master ADALAH sumber valid data siswa/pegawai/jadwal; jangan membuat jalur yang menimpa data dari luar.
+
+## Struktur Organisasi (Edisi Perusahaan)
+- `StrukturService`/`StrukturController`: bagian, jabatan, pemegang (masa bakti + SK). Data organisasi saja: nama jabatan diketik bebas, JANGAN dipakai memberi hak akses; belum disinkron ke Hub. Lampiran SK memakai `DocumentStorageService` (App_Data di folder instalasi, tidak ikut backup database).
