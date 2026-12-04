@@ -192,6 +192,10 @@
                 <p class="text-muted mb-2">Mati (bawaan): muncul notifikasi di pojok kanan bawah, Anda yang memilih kapan mulai ulang; pembaruan juga terpasang sendiri saat aplikasi dibuka lagi. Menyala: hitung mundur 60 detik lalu mulai ulang (bisa ditunda).</p>
                 <p id="infoTanpaLauncher" class="text-muted d-none">Tersedia di aplikasi Data Master desktop.</p>
                 <button type="button" id="btnMulaiUlangUpdate" class="btn btn-success btn-sm mb-3 d-none"></button>
+                <div class="mt-2 d-none" id="kotakCekUpdate">
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnCekUpdate">Cek pembaruan</button>
+                    <div class="form-text" id="pesanUpdate" role="status"></div>
+                </div>
 
                 <form asp-controller="User" asp-action="SimpanUpdatePengaturan" method="post">
                     <div class="form-check mb-1">
@@ -262,6 +266,10 @@
             if (!d || d.type !== 'update-status') return;
             chk.disabled = false;
             chk.checked = !!d.autoRestart;
+            if (d.bisaCek) {
+                document.getElementById('kotakCekUpdate').classList.remove('d-none');
+                document.getElementById('pesanUpdate').textContent = d.pesan || '';
+            }
             if (d.versiSiap) {
                 btn.textContent = 'Mulai ulang sekarang untuk memasang v' + String(d.versiSiap).split('.').slice(0, 3).join('.');
                 btn.classList.remove('d-none');
@@ -269,6 +277,10 @@
         });
         chk.addEventListener('change', function () { b.postMessage({ type: 'update-simpan', autoRestart: chk.checked }); });
         btn.addEventListener('click', function () { b.postMessage({ type: 'update-mulai-ulang' }); });
+        document.getElementById('btnCekUpdate').addEventListener('click', function () {
+            document.getElementById('pesanUpdate').textContent = 'Mengecek pembaruan...';
+            b.postMessage({ type: 'update-cek' });
+        });
         b.postMessage({ type: 'update-ambil' });
     })();
 </script>

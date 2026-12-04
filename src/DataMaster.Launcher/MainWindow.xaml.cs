@@ -86,18 +86,40 @@ public partial class MainWindow : Window
 
     private readonly CancellationTokenSource _ctsPembaruan = new();
 
-    // Loop: periksa tiap 6 jam (PC TU sering dibiarkan menyala seharian). Bila sudah siap dan pengguna memilih "Nanti", tanya lagi 3 jam kemudian.
+    // Jadwal (2026-12-04): 15 dtk setelah buka, lalu tiap 30 menit (+ acak agar PC sekolah tidak serentak), saat jendela dipakai lagi (paling cepat 10 menit
+    // sejak cek terakhir), dan saat tombol "Cek pembaruan" ditekan. Pilihan "Nanti" dihormati 3 jam kecuali ada versi lebih baru atau tombol ditekan.
+    // Kuota GitHub dijaga di UpdateChecker.
+    private readonly SemaphoreSlim _bangunCek = new(0, 1);
+    private bool _cekManual;
+    private string? _statusBerjalan;
+    private string? _versiDitunda;
+    private DateTime _tundaSampaiUtc;
+
+    private void BangunkanCek()
+    {
+        if (_bangunCek.CurrentCount == 0) _bangunCek.Release();
+    }
+
     private async Task JalankanPembaruanLatarAsync()
     {
         var ct = _ctsPembaruan.Token;
+        Activated += (_, _) => { if (DateTime.UtcNow - UpdateChecker.CekTerakhirUtc >= TimeSpan.FromMinutes(10)) BangunkanCek(); };
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(15), ct); // beri waktu aplikasi tampil dulu
             while (!ct.IsCancellationRequested)
             {
+                var manual = _cekManual;
+                _cekManual = false;
                 var siap = await _updateChecker.PeriksaDanSiapkanAsync(ct);
-                if (siap is not null && await TanyaRestartAsync(siap)) return; // diterapkan: aplikasi menutup diri
-                await Task.Delay(TimeSpan.FromHours(siap is null ? 6 : 3), ct);
+                KirimStatusUpdate();
+                if (siap is not null && (manual || siap != _versiDitunda || DateTime.UtcNow >= _tundaSampaiUtc))
+                {
+                    if (await TanyaRestartAsync(siap)) return; // diterapkan: aplikasi menutup diri
+                    _versiDitunda = siap;
+                    _tundaSampaiUtc = DateTime.UtcNow.AddHours(3);
+                }
+                await _bangunCek.WaitAsync(TimeSpan.FromSeconds(1800 + Random.Shared.Next(180)), ct);
             }
         }
         catch (OperationCanceledException) { /* aplikasi ditutup */ }
@@ -141,6 +163,10 @@ public partial class MainWindow : Window
                     PengaturanUpdateLokal.Simpan(doc.RootElement.TryGetProperty("autoRestart", out var a) && a.ValueKind == JsonValueKind.True);
                     KirimStatusUpdate();
                     break;
+                case "update-cek":
+                    _cekManual = true;
+                    BangunkanCek();
+                    break;
                 case "update-mulai-ulang":
                     if (UpdateChecker.VersiSiap() is not null) UpdateChecker.TerapkanSekarang(_server);
                     break;
@@ -151,8 +177,9 @@ public partial class MainWindow : Window
 
     private void KirimStatusUpdate()
     {
-        var isi = JsonSerializer.Serialize(new { type = "update-status", autoRestart = PengaturanUpdateLokal.AutoRestart, versiSiap = UpdateChecker.VersiSiap() });
-        Browser.CoreWebView2.PostWebMessageAsJson(isi);
+        var isi = JsonSerializer.Serialize(new { type = "update-status", autoRestart = PengaturanUpdateLokal.AutoRestart, versiSiap = UpdateChecker.VersiSiap(),
+            bisaCek = true, pesan = _statusBerjalan ?? UpdateChecker.HasilTerakhir });
+        Browser.CoreWebView2?.PostWebMessageAsJson(isi);
     }
 
     // WebView2 menyimpan berkas statis di cache disk; dibersihkan SEKALI tiap versi aplikasi berubah agar tampilan lama tidak bertahan sesudah update.
@@ -176,6 +203,8 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(() =>
         {
+            _statusBerjalan = status;
+            KirimStatusUpdate();
             Title = status is null ? "Data Master" : $"Data Master - {status}";
             if (status is null) TaskbarItemInfo.ProgressState = System.Windows.Shell.TaskbarItemProgressState.None;
         });

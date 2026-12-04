@@ -50,6 +50,28 @@ public class UpdateChecker
     internal sealed record StatusPercobaan(string Target, int Percobaan, DateTime TerakhirUtc);
     internal sealed record Siap(string Versi, string Staging);
 
+    // Batas GitHub (2026-12-04): tanpa token hanya 60 permintaan per jam per alamat internet, DIBAGI semua PC sekolah. Berhenti mengecek sendiri sebelum kuota
+    // habis dan patuhi waktu tunggu yang diminta GitHub (403/429). Jangan mempersingkat jadwal tanpa menghitung ulang kuota ini.
+    private const int SisaKuotaMinimum = 10;
+    private static readonly TimeSpan JarakCekMinimum = TimeSpan.FromMinutes(1);
+    private static DateTime _tungguGithubSampaiUtc = DateTime.MinValue;
+
+    private static void BacaKuota(HttpResponseMessage resp)
+    {
+        long Angka(string nama) => resp.Headers.TryGetValues(nama, out var v) && long.TryParse(v.FirstOrDefault(), out var n) ? n : -1;
+        var sisa = Angka("X-RateLimit-Remaining");
+        var ulang = Angka("X-RateLimit-Reset");
+        var ditolak = (int)resp.StatusCode == 403 || (int)resp.StatusCode == 429;
+        if (!ditolak && (sisa < 0 || sisa > SisaKuotaMinimum)) return;
+        var sampai = ulang > 0 ? DateTimeOffset.FromUnixTimeSeconds(ulang).UtcDateTime : DateTime.UtcNow.AddHours(1);
+        if (resp.Headers.RetryAfter?.Delta is { } jeda) sampai = DateTime.UtcNow + jeda;
+        _tungguGithubSampaiUtc = sampai;
+    }
+
+    public static DateTime CekTerakhirUtc { get; private set; } = DateTime.MinValue;
+    /// <summary>Hasil pengecekan terakhir dalam kalimat untuk halaman Pengaturan.</summary>
+    public static string HasilTerakhir { get; private set; } = "";
+
     private static string DataLokal => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DataMaster");
     private static string AkarUpdate => Path.Combine(DataLokal, "update");
     private static string BerkasStatus => Path.Combine(DataLokal, "update_state.json");
@@ -145,6 +167,7 @@ public class UpdateChecker
         catch (Exception ex)
         {
             Log($"GAGAL cek/siapkan update: {ex}");
+            HasilTerakhir = "Gagal mengecek atau mengunduh pembaruan. Periksa koneksi internet; akan dicoba lagi otomatis.";
             return null;
         }
         finally
@@ -162,6 +185,13 @@ public class UpdateChecker
             Log("Sesi ini melewati pemeriksaan update (penyalinan update sebelumnya gagal).");
             return null;
         }
+        if (DateTime.UtcNow < _tungguGithubSampaiUtc)
+        {
+            HasilTerakhir = $"Pengecekan ditunda sampai {_tungguGithubSampaiUtc.ToLocalTime():HH:mm} (batas permintaan GitHub).";
+            return VersiSiap();
+        }
+        if (DateTime.UtcNow - CekTerakhirUtc < JarakCekMinimum) return VersiSiap(); // tombol ditekan berulang: tidak mengirim permintaan lagi
+        CekTerakhirUtc = DateTime.UtcNow;
         Log("Mulai cek update...");
         var installed = Terpasang();
         Log($"Versi terpasang: {installed}.");
@@ -174,7 +204,10 @@ public class UpdateChecker
         using (var ctsMeta = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
             ctsMeta.CancelAfter(TimeSpan.FromSeconds(20));
-            releaseJson = await http.GetStringAsync(ApiLatestReleaseUrl, ctsMeta.Token);
+            using var respMeta = await http.GetAsync(ApiLatestReleaseUrl, ctsMeta.Token);
+            BacaKuota(respMeta);
+            respMeta.EnsureSuccessStatusCode();
+            releaseJson = await respMeta.Content.ReadAsStringAsync(ctsMeta.Token);
         }
         using var doc = JsonDocument.Parse(releaseJson);
         var tagName = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
@@ -187,6 +220,7 @@ public class UpdateChecker
         }
         if (remote <= installed)
         {
+            HasilTerakhir = $"Sudah versi terbaru (v{installed.ToString(3)}). Dicek {DateTime.Now:HH:mm}.";
             Log($"Sudah versi terbaru ({installed} >= {remote}) - tidak ada yang diunduh.");
             if (File.Exists(BerkasPenanda) && BacaSiap() is not null) return null; // belum selesai disalin: staging dipakai memperbaiki
             HapusStatus();         // update sebelumnya (kalau ada) sudah berhasil
@@ -208,6 +242,7 @@ public class UpdateChecker
         {
             Log($"Update ke {tujuan} sudah dicoba {status.Percobaan}x dan gagal diterapkan - pembaruan otomatis ditahan 24 jam. Lihat update_helper.log.");
             PesanTahan = PesanDitahan(remote, installed, status.Percobaan);
+            HasilTerakhir = PesanTahan;
             return null;
         }
 
