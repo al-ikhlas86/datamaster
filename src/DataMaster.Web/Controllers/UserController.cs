@@ -53,6 +53,7 @@ public class UserController(DataMasterDbContext db, DatabaseBackupService backup
             Active = user.Active,
             LastBackupManualAt = await backup.WaktuTerakhirAsync("last_backup_manual_at"),
             LastBackupOnlineAt = await backup.WaktuTerakhirAsync("last_backup_online_at"),
+            BackupOnlineTanpaLampiran = await backup.BackupOnlineTanpaLampiranAsync(),
             JamBackupOnline = await backup.JamBackupOnlineAsync(),
             LanMode = appOptions.Value.LanMode,
             LanHostname = appOptions.Value.LanHostname,
@@ -159,6 +160,7 @@ public class UserController(DataMasterDbContext db, DatabaseBackupService backup
         {
             var nama = await backup.BuatBackupManualAsync();
             TempData["message"] = $"Backup manual berhasil dibuat: {nama}.";
+            if (!backup.LampiranTersertaTerakhir) TempData["warning"] = "Lampiran dokumen terlalu besar sehingga TIDAK ikut dalam backup ini. Salin folder web\\App_Data\\uploads secara terpisah.";
         }
         catch (Exception ex)
         {
@@ -183,7 +185,10 @@ public class UserController(DataMasterDbContext db, DatabaseBackupService backup
         return RedirectToAction(nameof(Index));
     }
 
+    // Berkas backup membawa lampiran, jadi bisa jauh di atas batas unggah bawaan (~28 MB).
     [HttpPost("restore")]
+    [RequestSizeLimit(420_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 420_000_000)]
     public async Task<IActionResult> Restore(IFormFile? file, string? sandi_restore, string? konfirmasi_restore)
     {
         // Urutan pengecekan disamakan dgn PHP User::restore(): file dulu (getFile()+isValid()),

@@ -37,7 +37,7 @@ public class HubApiSyncService(DataMasterDbContext db, HttpClient http, IOptions
     // v6 (2026-10-01): payload guru membawa gelar_terakhir (sebelumnya field itu terisi di
     // Data Master tapi TIDAK PERNAH ikut sync, jadi Keuangan selalu menerima jenjang
     // pendidikan kosong). Bump ini memaksa semua guru dikirim ulang SEKALI.
-    private const string ProtocolVersion = "v6-guru-gelar";
+    private const string ProtocolVersion = "v7-guru-ketua";
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     // Deteksi 401 (2026-09-14, fitur persetujuan admin di Hub API) - dipakai
@@ -321,6 +321,8 @@ public class HubApiSyncService(DataMasterDbContext db, HttpClient http, IOptions
             ? await db.KepalaSekolah.Where(k => k.TahunAjaranId == taAktifId).Select(k => k.GuruId).ToListAsync(ct)
             : [];
         var kepalaSet = kepalaSaatIni.ToHashSet();
+        // Ketua Yayasan hanya ada di Edisi Perusahaan; dihitung dari masa bakti tiap siklus, jadi berakhirnya masa bakti ikut tersinkron.
+        var ketuaSet = companyOnly ? await StrukturService.IdKetuaAktifAsync(db, DateOnly.FromDateTime(DateTime.Now), ct) : [];
 
         var rows = guruList.Select(g => (object)new
         {
@@ -333,6 +335,7 @@ public class HubApiSyncService(DataMasterDbContext db, HttpClient http, IOptions
             g.NoHandphone,
             StatusAktif = g.StatusAktif ? 1 : 0,
             IsKepalaSekolah = kepalaSet.Contains(g.GuruId),
+            IsKetuaYayasan = ketuaSet.Contains(g.GuruId),
             StatusKeluar = g.StatusKeluar?.ToString(),
             // Teks mentah (maks 100 karakter, sama dgn batas Hub API); pemetaan ke SMA/D3/S1/S2/S3
             // dilakukan di Webview-App. null kalau kosong - PC lama yang tidak mengirim juga tetap lolos.

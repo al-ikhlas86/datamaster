@@ -51,6 +51,14 @@ public class StrukturController(DataMasterDbContext db, StrukturService struktur
         HariIni = HariIni(),
     });
 
+    [HttpPost("ketua-yayasan")]
+    public async Task<IActionResult> KetuaYayasan()
+    {
+        var (id, galat) = await struktur.PastikanKetuaYayasanAsync();
+        if (galat is not null) TempData["error"] = galat;
+        return RedirectToAction(nameof(Jabatan), new { id });
+    }
+
     [HttpPost("bagian")]
     public async Task<IActionResult> SimpanBagian(int? id, string? nama)
     {

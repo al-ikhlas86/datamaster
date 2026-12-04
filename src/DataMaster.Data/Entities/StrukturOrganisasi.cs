@@ -1,7 +1,8 @@
 namespace DataMaster.Data.Entities;
 
 // Struktur Organisasi (2026-12-04), khusus Edisi Perusahaan: bagian -> jabatan -> pemegang jabatan dengan masa bakti dan SK.
-// MURNI data organisasi: nama jabatan diketik bebas, jadi TIDAK PERNAH memberi hak akses di aplikasi mana pun dan belum disinkron ke Hub.
+// Nama jabatan diketik bebas, jadi TIDAK PERNAH memberi hak akses. Satu-satunya pengecualian adalah jabatan bawaan bertanda KetuaYayasan (dibuat lewat tombol
+// tersendiri): pemegang aktifnya dikirim ke Hub dan mendapat hak Ketua Yayasan di aplikasi.
 public class BagianOrganisasi
 {
     public int BagianOrganisasiId { get; set; }
@@ -15,6 +16,8 @@ public class JabatanOrganisasi
     public int JabatanOrganisasiId { get; set; }
     public int? BagianOrganisasiId { get; set; }
     public required string Nama { get; set; }
+    /// <summary>Jabatan bawaan: nama tidak bisa diubah, hanya satu pemegang pada satu masa.</summary>
+    public bool KetuaYayasan { get; set; }
 
     public BagianOrganisasi? Bagian { get; set; }
     public ICollection<PenugasanJabatan> PenugasanList { get; set; } = new List<PenugasanJabatan>();

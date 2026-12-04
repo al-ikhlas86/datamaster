@@ -45,6 +45,30 @@ public sealed class StrukturTests : IDisposable
     }
 
     [Fact]
+    public async Task Ketua_Yayasan_satu_per_masa_tidak_bisa_diubah_dan_hanya_yang_aktif_dihitung()
+    {
+        var lama = await Jabatan("ketua yayasan"); // diketik sendiri: dijadikan jabatan bawaan
+        var (id, galat) = await _s.PastikanKetuaYayasanAsync();
+        Assert.Null(galat);
+        Assert.Equal(lama, id);
+        Assert.Equal(id, (await _s.PastikanKetuaYayasanAsync()).Id);
+        Assert.Equal("Ketua Yayasan", _db.JabatanOrganisasi.Single().Nama);
+        Assert.NotNull(await _s.SimpanJabatanAsync(id, "Nama Lain", null));
+
+        var a = Pegawai("Ani");
+        var b = Pegawai("Budi");
+        Assert.Null(await _s.SimpanPenugasanAsync(null, id, a, T(2022), T(2025, 12, 31), null, null, false));
+        Assert.NotNull(await _s.SimpanPenugasanAsync(null, id, b, T(2025, 6), null, null, null, false)); // masih masa Ani
+        Assert.Null(await _s.SimpanPenugasanAsync(null, id, b, T(2026), null, null, null, false));
+        Assert.Equal([b], await StrukturService.IdKetuaAktifAsync(_db, T(2026, 12, 4)));
+        Assert.Equal([a], await StrukturService.IdKetuaAktifAsync(_db, T(2023)));
+
+        _db.Guru.Single(g => g.GuruId == b).StatusAktif = false;
+        _db.SaveChanges();
+        Assert.Empty(await StrukturService.IdKetuaAktifAsync(_db, T(2026, 12, 4)));
+    }
+
+    [Fact]
     public void Status_dihitung_dari_masa_bakti()
     {
         var hari = T(2026, 6, 15);

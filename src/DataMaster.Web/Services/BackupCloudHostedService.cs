@@ -68,6 +68,7 @@ public class BackupCloudHostedService(IServiceScopeFactory scopeFactory, IHttpCl
         if (dibuat) logger.LogInformation("Backup awan: berkas terenkripsi baru dibuat dan dimasukkan ke antrian.");
 
         using var http = httpClientFactory.CreateClient();
+        http.Timeout = Timeout.InfiniteTimeSpan; // batas waktu per unggahan diatur di KirimAntrianAsync
         var terkirim = await backup.KirimAntrianAsync(http, url, token);
         if (terkirim > 0) logger.LogInformation("Backup awan: {Terkirim} berkas terkirim ke Hub API.", terkirim);
     }

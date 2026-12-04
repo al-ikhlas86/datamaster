@@ -9,6 +9,7 @@ public class UserSettingsViewModel
     public bool Active { get; set; }
     public DateTime? LastBackupManualAt { get; set; }
     public DateTime? LastBackupOnlineAt { get; set; }
+    public bool BackupOnlineTanpaLampiran { get; set; }
     public int JamBackupOnline { get; set; }
     public string LanMode { get; set; } = "mandiri";
     public string LanHostname { get; set; } = "";

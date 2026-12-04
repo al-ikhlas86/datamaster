@@ -17,8 +17,12 @@ namespace DataMaster.Web.Services;
 // konsep "kalimat sandi 16+ karakter, tidak ada fallback otomatis" tetap sama -
 // lihat §8.2. Restore MEMBUTUHKAN restart aplikasi (bukan hot-swap ditengah
 // koneksi EF Core aktif) - Launcher WPF yang menjalankan ulang proses.
-public class DatabaseBackupService(DataMasterDbContext db, IConfiguration config, IHostApplicationLifetime lifetime)
+public class DatabaseBackupService(DataMasterDbContext db, IConfiguration config, IHostApplicationLifetime lifetime, DocumentStorageService docs)
 {
+    // Batas ukuran database + lampiran. Awan: Hub API menerima 100 MB (sisakan ruang). Lokal: dibatasi supaya masih bisa dipulihkan lewat halaman Setting.
+    private const long BatasAwan = 90L * 1024 * 1024;
+    private const long BatasLokal = 300L * 1024 * 1024;
+
     private const string Marker = "ARSIPV1";
     private const int Pbkdf2Iterations = 100_000;
     private const int ManualBackupMaks = 7;
@@ -45,6 +49,7 @@ public class DatabaseBackupService(DataMasterDbContext db, IConfiguration config
         var nama = $"manual_{DateTime.Now:yyyy-MM-dd_HHmmss}.db";
         var path = Path.Combine(BackupDir(), nama);
         await db.Database.ExecuteSqlAsync($"VACUUM INTO {path}");
+        LampiranTersertaTerakhir = await LampiranCadangan.SertakanAsync(path, docs.RootPath, BatasLokal);
         RotasiManual();
         await CatatWaktuAsync("last_backup_manual_at");
         return nama;
@@ -82,6 +87,9 @@ public class DatabaseBackupService(DataMasterDbContext db, IConfiguration config
         try
         {
             await db.Database.ExecuteSqlAsync($"VACUUM INTO {tempPath}");
+            // Lampiran terlalu besar: data tetap dibackup, dan halaman Setting memberi tahu bahwa lampirannya tidak ikut.
+            var terserta = await LampiranCadangan.SertakanAsync(tempPath, docs.RootPath, BatasAwan);
+            await SimpanSetelanAsync("backup_online_tanpa_lampiran", terserta ? "0" : "1");
             var plain = await File.ReadAllBytesAsync(tempPath);
             var encrypted = Enkripsi(plain, passphrase);
             var nama = $"datamaster_{DateTime.Now:yyyy-MM-dd_HHmmss}.db.enc";
@@ -129,7 +137,7 @@ public class DatabaseBackupService(DataMasterDbContext db, IConfiguration config
                 req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             HubHeaders.Terapkan(req);
                 req.Content = content;
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+                using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(15)); // berkas bisa puluhan MB di jaringan sekolah
                 using var resp = await http.SendAsync(req, cts.Token);
 
                 if (!resp.IsSuccessStatusCode) break;
@@ -148,6 +156,19 @@ public class DatabaseBackupService(DataMasterDbContext db, IConfiguration config
         }
 
         return terkirim;
+    }
+
+    /// <summary>false = backup manual terakhir dibuat tanpa lampiran karena ukurannya terlalu besar.</summary>
+    public bool LampiranTersertaTerakhir { get; private set; } = true;
+
+    public async Task<bool> BackupOnlineTanpaLampiranAsync() => (await db.SystemSettings.FindAsync("backup_online_tanpa_lampiran"))?.SettingValue == "1";
+
+    private async Task SimpanSetelanAsync(string key, string nilai)
+    {
+        var ada = await db.SystemSettings.FindAsync(key);
+        if (ada is null) db.SystemSettings.Add(new Data.Entities.SystemSetting { SettingKey = key, SettingValue = nilai, UpdatedAt = DateTime.Now });
+        else { ada.SettingValue = nilai; ada.UpdatedAt = DateTime.Now; }
+        await db.SaveChangesAsync();
     }
 
     public async Task CatatWaktuAsync(string key)

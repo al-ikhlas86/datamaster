@@ -20,4 +20,4 @@ Repo PUBLIK: jangan menulis rahasia, token, atau detail infrastruktur di sini. K
 - Data Master ADALAH sumber valid data siswa/pegawai/jadwal; jangan membuat jalur yang menimpa data dari luar.
 
 ## Struktur Organisasi (Edisi Perusahaan)
-- `StrukturService`/`StrukturController`: bagian, jabatan, pemegang (masa bakti + SK). Data organisasi saja: nama jabatan diketik bebas, JANGAN dipakai memberi hak akses; belum disinkron ke Hub. Lampiran SK memakai `DocumentStorageService` (App_Data di folder instalasi, tidak ikut backup database).
+- `StrukturService`/`StrukturController`: bagian, jabatan, pemegang (masa bakti + SK). Nama jabatan diketik bebas, JANGAN dipakai memberi hak akses. Pengecualian: jabatan bawaan `KetuaYayasan` (satu pemegang per masa); pemegang aktifnya dikirim `PushGuruAsync` sebagai `is_ketua_yayasan` (hanya Edisi Perusahaan). Lampiran SK memakai `DocumentStorageService` (App_Data di folder instalasi). Lampiran ikut backup lewat `LampiranCadangan` (diselipkan sebagai tabel ke salinan database, dikeluarkan lagi saat start sesudah pemulihan).

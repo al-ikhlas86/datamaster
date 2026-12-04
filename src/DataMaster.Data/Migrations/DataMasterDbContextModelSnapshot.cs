@@ -80,6 +80,9 @@ namespace DataMaster.Data.Migrations
                     b.Property<int?>("BagianOrganisasiId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("KetuaYayasan")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Nama")
                         .IsRequired()
                         .HasColumnType("TEXT");

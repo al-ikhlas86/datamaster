@@ -89,29 +89,36 @@
                 </form>
             </div>
         </div>
-        <div class="card">
-            <div class="card-header"><strong>Pengaturan Jabatan</strong></div>
-            <div class="card-body">
-                <form asp-action="SimpanJabatan" method="post">
-                    <input type="hidden" name="id" value="@jabatanId" />
-                    <label class="form-label" for="namaJabatan">Nama jabatan</label>
-                    <input type="text" name="nama" id="namaJabatan" value="@Model.Jabatan.Nama" maxlength="80" required class="form-control mb-2" />
-                    <label class="form-label" for="bagian_id">Bagian</label>
-                    <select name="bagian_id" id="bagian_id" class="form-select mb-3">
-                        <option value="">Tanpa bagian</option>
-                        @foreach (var b in Model.Bagian)
-                        {
-                            if (b.BagianOrganisasiId == Model.Jabatan.BagianOrganisasiId) { <option value="@b.BagianOrganisasiId" selected>@b.Nama</option> }
-                            else { <option value="@b.BagianOrganisasiId">@b.Nama</option> }
-                        }
-                    </select>
-                    <button type="submit" class="btn btn-outline-primary w-100">Simpan Jabatan</button>
-                </form>
-                <form asp-action="HapusJabatan" asp-route-id="@jabatanId" method="post" class="mt-2" data-konfirmasi="Hapus jabatan ini?">
-                    <button type="submit" class="btn btn-outline-danger w-100">Hapus Jabatan</button>
-                </form>
+        @if (Model.Jabatan.KetuaYayasan)
+        {
+            <div class="alert alert-info small">Jabatan bawaan. Pemegang yang <strong>aktif</strong> mendapat hak Ketua Yayasan di aplikasi pada sinkron berikutnya. Pegawainya harus punya No. HP supaya bisa masuk aplikasi. Hanya satu orang pada satu masa.</div>
+        }
+        else
+        {
+            <div class="card">
+                <div class="card-header"><strong>Pengaturan Jabatan</strong></div>
+                <div class="card-body">
+                    <form asp-action="SimpanJabatan" method="post">
+                        <input type="hidden" name="id" value="@jabatanId" />
+                        <label class="form-label" for="namaJabatan">Nama jabatan</label>
+                        <input type="text" name="nama" id="namaJabatan" value="@Model.Jabatan.Nama" maxlength="80" required class="form-control mb-2" />
+                        <label class="form-label" for="bagian_id">Bagian</label>
+                        <select name="bagian_id" id="bagian_id" class="form-select mb-3">
+                            <option value="">Tanpa bagian</option>
+                            @foreach (var b in Model.Bagian)
+                            {
+                                if (b.BagianOrganisasiId == Model.Jabatan.BagianOrganisasiId) { <option value="@b.BagianOrganisasiId" selected>@b.Nama</option> }
+                                else { <option value="@b.BagianOrganisasiId">@b.Nama</option> }
+                            }
+                        </select>
+                        <button type="submit" class="btn btn-outline-primary w-100">Simpan Jabatan</button>
+                    </form>
+                    <form asp-action="HapusJabatan" asp-route-id="@jabatanId" method="post" class="mt-2" data-konfirmasi="Hapus jabatan ini?">
+                        <button type="submit" class="btn btn-outline-danger w-100">Hapus Jabatan</button>
+                    </form>
+                </div>
             </div>
-        </div>
+        }
     </div>
 </div>
 

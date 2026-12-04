@@ -146,6 +146,11 @@
                 <p class="mb-3">@(Model.LastBackupManualAt?.ToString("d MMM yyyy HH:mm") ?? "-")</p>
                 <p class="mb-1 small text-muted">Backup Online Terakhir</p>
                 <p class="mb-3">@(Model.LastBackupOnlineAt?.ToString("d MMM yyyy HH:mm") ?? "-")</p>
+                @if (Model.BackupOnlineTanpaLampiran)
+                {
+                    <div class="alert alert-warning small">Backup online terakhir hanya berisi data: lampiran dokumen terlalu besar untuk ikut dikirim.</div>
+                }
+                <p class="small text-muted">Backup berisi data dan lampiran dokumen.</p>
 
                 @if (!Model.BackupPassphraseAktif)
                 {

@@ -220,6 +220,9 @@ using (var scope = app.Services.CreateScope())
     // panggil Migrate() krn EF Core migration sudah idempotent per-migrasi.
     var db = scope.ServiceProvider.GetRequiredService<DataMasterDbContext>();
     db.Database.Migrate();
+    // Setelah "Pemulihan Data": keluarkan lagi lampiran yang dibawa berkas backup (Services/LampiranCadangan.cs).
+    LampiranCadangan.PulihkanAsync(db.Database.GetDbConnection().DataSource, scope.ServiceProvider.GetRequiredService<DocumentStorageService>().RootPath)
+        .GetAwaiter().GetResult();
     // Edisi Perusahaan hanya mengenal pegawai: data lama yang terlanjur tersimpan sebagai guru (bawaan formulir sebelum v1.11.6) diperbaiki,
     // karena dashboard dan sinkron perusahaan hanya menghitung "karyawan".
     if (string.Equals(builder.Configuration["AppSettings:InstallType"], "perusahaan", StringComparison.OrdinalIgnoreCase))
