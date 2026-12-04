@@ -212,14 +212,29 @@ public class AuthController(DataMasterDbContext db, LoginThrottleService throttl
     // Awal+restart Hub API, reset via Lupa Password) - dibedakan lewat
     // User.Identity (Setup Awal sudah SignInAsync duluan, Lupa Password
     // BELUM login sama sekali krn justru baru mau login lagi).
+    // Menunggu server mati lalu hidup lagi, baru membuka beranda sendiri (tidak perlu muat ulang manual).
+    private const string HalamanMenungguRestart = """
+        <!doctype html><meta charset="utf-8"><title>Menyalakan ulang</title>
+        <body style="font-family:system-ui;background:#0b1120;color:#e2e8f0;display:grid;place-items:center;height:100vh;margin:0;text-align:center">
+        <div><h2>Menyalakan ulang...</h2><p id="s">Mengaktifkan sinkronisasi. Halaman ini terbuka sendiri, biasanya kurang dari 1 menit.</p></div>
+        <script>
+        var mati = false, mulai = Date.now();
+        setInterval(function () {
+          fetch('/healthz', { cache: 'no-store' }).then(function (r) { if (r.ok && (mati || Date.now() - mulai > 20000)) location.href = '/'; else if (!r.ok) mati = true; })
+            .catch(function () { mati = true; });
+          if (Date.now() - mulai > 90000) document.getElementById('s').textContent = 'Belum menyala juga. Tutup Data Master lalu buka lagi.';
+        }, 1500);
+        </script>
+        """;
+
     [HttpPost("login/kode-pemulihan/lanjut")]
     public IActionResult LanjutSetelahKodePemulihan()
     {
         var perluRestart = TempData["kode_pemulihan_perlu_restart"] as bool? ?? false;
         if (perluRestart)
         {
-            lifetime.StopApplication();
-            return Content("Menyalakan ulang untuk mengaktifkan sinkronisasi Hub API... Halaman ini akan otomatis kembali normal dalam beberapa detik, silakan tunggu lalu muat ulang.");
+            RestartAplikasi.Minta(lifetime);
+            return Content(HalamanMenungguRestart, "text/html; charset=utf-8");
         }
         return User.Identity?.IsAuthenticated == true
             ? RedirectToAction("Index", "Home")

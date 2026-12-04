@@ -248,7 +248,7 @@ public class DatabaseBackupService(DataMasterDbContext db, IConfiguration config
         SqliteConnection.ClearAllPools();
         await File.WriteAllBytesAsync(dbPath, isi);
 
-        lifetime.StopApplication();
+        RestartAplikasi.Minta(lifetime);
     }
 
     // Snapshot pengaman TIDAK PUNYA rotasi sama sekali di versi awal - kalau

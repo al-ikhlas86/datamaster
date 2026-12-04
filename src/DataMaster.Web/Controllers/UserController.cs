@@ -260,7 +260,7 @@ public class UserController(DataMasterDbContext db, DatabaseBackupService backup
         // dulu di Hub API (lihat RegisterController.php sisi server), sinkronisasi
         // baru sungguhan jalan setelah admin klik Setujui di panel Hub API.
         TempData["message"] = "Berhasil didaftarkan ke Hub API - MENUNGGU PERSETUJUAN admin dulu sebelum sinkronisasi mulai jalan. Menyalakan ulang sebentar...";
-        lifetime.StopApplication();
+        RestartAplikasi.Minta(lifetime);
         return RedirectToAction(nameof(Index));
     }
 
@@ -282,7 +282,7 @@ public class UserController(DataMasterDbContext db, DatabaseBackupService backup
 
         await appSettingsWriter.SetBackupPassphraseAsync(nilai);
         TempData["message"] = "Kata sandi backup awan berhasil disimpan. Menyalakan ulang sebentar untuk mengaktifkannya...";
-        lifetime.StopApplication();
+        RestartAplikasi.Minta(lifetime);
         return RedirectToAction(nameof(Index));
     }
 
