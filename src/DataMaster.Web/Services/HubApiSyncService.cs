@@ -15,7 +15,7 @@ namespace DataMaster.Web.Services;
 // dari token (Authorization: Bearer {token}). source_id di semua kolom *_source_id
 // SELALU id lokal ASLI (kelas_id/guru_id/dst di SQLite ini), BUKAN id hasil sync
 // Hub API - lihat §7.7.
-public class HubApiSyncService(DataMasterDbContext db, HttpClient http, IOptions<AppOptions> options, ILogger<HubApiSyncService> logger, PsbService psb)
+public class HubApiSyncService(DataMasterDbContext db, HttpClient http, IOptions<AppOptions> options, ILogger<HubApiSyncService> logger, PsbService psb, TahunKegiatanService tahunKegiatan)
 {
     // Fingerprint HARUS menyertakan versi protokol - kalau BENTUK payload berubah,
     // versi ini WAJIB dinaikkan juga (lihat §7.4). "v4-full" dipertahankan SAMA
@@ -83,6 +83,15 @@ public class HubApiSyncService(DataMasterDbContext db, HttpClient http, IOptions
         }
 
         await PushGuruAsync(url, token, companyOnly: installType == "perusahaan", ct);
+
+        if (installType == "perusahaan")
+        {
+            // Jadwal Kegiatan (2026-12-11): edisi Perusahaan hanya mengirim tahun kegiatan + agenda,
+            // tanpa kelas/jadwal pelajaran. Tahun kegiatan dipastikan dulu (pergantian tahun otomatis).
+            await tahunKegiatan.PastikanAsync(ct: ct);
+            await PushTahunAjaranAsync(url, token, ct);
+            await PushKalenderAkademikAsync(url, token, ct);
+        }
 
         if (installType != "perusahaan")
         {

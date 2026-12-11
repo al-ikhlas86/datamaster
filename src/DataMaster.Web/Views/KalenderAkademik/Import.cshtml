@@ -1,11 +1,13 @@
+@inject DataMaster.Web.Services.InstallTypeService InstallTypeSvc
 @{
-    ViewData["Title"] = "Import Kalender Akademik";
+    var pendidikan = InstallTypeSvc.IsPendidikanModuleActive();
+    ViewData["Title"] = pendidikan ? "Import Kalender Akademik" : "Import Jadwal Kegiatan";
     var taId = (int)ViewBag.TahunAjaranId;
     var taNama = (string)ViewBag.TahunAjaranNama;
 }
 
-<h3 class="mb-3">Import Kalender Akademik</h3>
-<p class="text-muted">Import untuk tahun ajaran: <strong>@taNama</strong></p>
+<h3 class="mb-3">@(pendidikan ? "Import Kalender Akademik" : "Import Jadwal Kegiatan")</h3>
+<p class="text-muted">Import untuk @(pendidikan ? "tahun ajaran" : "tahun"): <strong>@taNama</strong></p>
 
 @* Catatan: PHP asli punya teks instruksi yang BASI di halaman ini (menyebut "urutan
    kolom wajib" & format YYYY-MM-DD saja) padahal controller-nya sudah mendukung
@@ -14,10 +16,10 @@
    (sesuai perilaku controller sesungguhnya), bukan replikasi teks basi itu. *@
 <div class="alert alert-info">
     <ul class="mb-0">
-        <li>Kolom "Tanggal" boleh ditulis seperti di kalender sekolah: "10 Juli 2026", "13-17 Juli 2026", "25 Mar-03 April 2027", "21 Des - 02 Jan 2027" (lintas tahun otomatis), "18 & 25 Juli 2026" (dua acara terpisah), atau format lama "2026-07-13".</li>
+        <li>Kolom "Tanggal" boleh ditulis seperti di @(pendidikan ? "kalender sekolah" : "kalender biasa"): "10 Juli 2026", "13-17 Juli 2026", "25 Mar-03 April 2027", "21 Des - 02 Jan 2027" (lintas tahun otomatis), "18 & 25 Juli 2026" (dua acara terpisah), atau format lama "2026-07-13".</li>
         <li>Kolom "Tanggal Selesai" boleh dikosongkan - isi hanya kalau memakai format lama 2 kolom.</li>
-        <li>Kolom "Libur" isi "ya" jika hari itu tidak ada kegiatan belajar, selain itu "tidak".</li>
-        <li>Tanggal yang tidak dikenali/ambigu, atau di luar rentang wajar tahun ajaran ini, akan dilewati dan dilaporkan - bukan ditebak.</li>
+        <li>Kolom "Libur" isi "ya" jika hari itu @(pendidikan ? "tidak ada kegiatan belajar" : "libur"), selain itu "tidak".</li>
+        <li>Tanggal yang tidak dikenali/ambigu, atau di luar rentang wajar @(pendidikan ? "tahun ajaran" : "tahun") ini, akan dilewati dan dilaporkan - bukan ditebak.</li>
         <li>Import bersifat menambah, bukan mengganti. Agenda lama tidak terhapus, dan baris yang sudah pernah masuk tidak akan terduplikat.</li>
     </ul>
 </div>
@@ -25,7 +27,7 @@
 <div class="row g-3">
     <div class="col-md-5">
         <div class="card"><div class="card-body text-center">
-            <p>Download template Excel untuk memudahkan input kalender akademik</p>
+            <p>Download template Excel untuk memudahkan input @(pendidikan ? "kalender akademik" : "jadwal kegiatan")</p>
             <a asp-action="DownloadTemplate" class="btn btn-success btn-lg">Download Template XLSX</a>
         </div></div>
     </div>

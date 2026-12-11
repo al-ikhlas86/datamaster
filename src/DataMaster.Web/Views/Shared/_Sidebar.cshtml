@@ -213,6 +213,15 @@
                         </a>
                     </li>
                 }
+                else
+                {
+                    <li class="nxl-item @(Aktif("kalender-akademik") ? "active" : "")">
+                        <a asp-controller="KalenderAkademik" asp-action="Index" class="nxl-link">
+                            <span class="nxl-micon"><i class="feather-calendar"></i></span>
+                            <span class="nxl-mtext">Jadwal Kegiatan</span>
+                        </a>
+                    </li>
+                }
 
                 <li class="nxl-item nxl-caption"><label>Arsip</label></li>
                 @if (isPendidikan)

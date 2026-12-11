@@ -10,7 +10,7 @@ namespace DataMaster.Web.Controllers;
 
 // Port 1:1 dari app/Controllers/KalenderAkademik.php - lihat 03-akademik-jadwal.md §6-7.
 [Route("kalender-akademik")]
-public class KalenderAkademikController(DataMasterDbContext db, TahunAjaranKerjaService tahunAjaranKerja) : Controller
+public class KalenderAkademikController(DataMasterDbContext db, TahunAjaranKerjaService tahunAjaranKerja, TahunKegiatanService tahunKegiatan, InstallTypeService installType) : Controller
 {
     private static readonly Dictionary<string, string> WarnaSaranDefault = new()
     {
@@ -26,6 +26,8 @@ public class KalenderAkademikController(DataMasterDbContext db, TahunAjaranKerja
     // KurikulumController.ResolveTahunAjaranIdAsync.
     private async Task<int> ResolveTahunAjaranIdAsync(int? tahun)
     {
+        // Edisi Perusahaan (Jadwal Kegiatan): tahun kegiatan = tahun kalender, dibuat otomatis.
+        if (!installType.IsPendidikanModuleActive()) await tahunKegiatan.PastikanAsync();
         if (tahun is > 0) return tahun.Value;
         return await tahunAjaranKerja.GetKerjaIdAsync();
     }
@@ -38,6 +40,12 @@ public class KalenderAkademikController(DataMasterDbContext db, TahunAjaranKerja
     {
         var ta = await db.TahunAjaran.FindAsync(tahunAjaranId);
         if (ta is null) return null;
+        // Tahun kegiatan edisi Perusahaan ("2026") = Januari-Desember, buffer 1 bulan tiap sisi.
+        if (TahunKegiatanService.NamaTahunKegiatan(ta.Nama))
+        {
+            var t = int.Parse(ta.Nama);
+            return (ta.Nama, new DateOnly(t - 1, 12, 1), new DateOnly(t + 1, 1, 31));
+        }
         var m = Regex.Match(ta.Nama, @"^(\d{4})/(\d{4})$");
         if (!m.Success) return null;
         var tahun1 = int.Parse(m.Groups[1].Value);
@@ -47,6 +55,10 @@ public class KalenderAkademikController(DataMasterDbContext db, TahunAjaranKerja
 
     private static bool DiLuarRentangWajar(DateOnly tanggal, (string Nama, DateOnly Awal, DateOnly Akhir)? rentang) =>
         rentang is not null && (tanggal < rentang.Value.Awal || tanggal > rentang.Value.Akhir);
+
+    // Istilah menurut edisi: Perusahaan tidak mengenal "tahun ajaran"/sekolah/kelas.
+    private bool Pendidikan => installType.IsPendidikanModuleActive();
+    private string IstilahTahun => Pendidikan ? "tahun ajaran" : "tahun";
 
     [HttpGet("")]
     public async Task<IActionResult> Index(int? tahun)
@@ -90,7 +102,7 @@ public class KalenderAkademikController(DataMasterDbContext db, TahunAjaranKerja
     {
         if (tahun_ajaran_id <= 0)
         {
-            TempData["error"] = "Tahun ajaran belum dipilih.";
+            TempData["error"] = $"{char.ToUpper(IstilahTahun[0]) + IstilahTahun[1..]} belum dipilih.";
             return RedirectToAction(nameof(Index));
         }
         var j = (judul ?? "").Trim();
@@ -113,7 +125,7 @@ public class KalenderAkademikController(DataMasterDbContext db, TahunAjaranKerja
         var rentang = await RentangWajarAsync(tahun_ajaran_id);
         if (DiLuarRentangWajar(tanggal_mulai.Value, rentang))
         {
-            TempData["error"] = $"Tanggal mulai ({tanggal_mulai:yyyy-MM-dd}) di luar rentang wajar tahun ajaran {rentang!.Value.Nama}. Periksa lagi - mungkin tahunnya salah ketik.";
+            TempData["error"] = $"Tanggal mulai ({tanggal_mulai:yyyy-MM-dd}) di luar rentang wajar {IstilahTahun} {rentang!.Value.Nama}. Periksa lagi - mungkin tahunnya salah ketik.";
             return RedirectToAction(nameof(Index), new { tahun = tahun_ajaran_id });
         }
 
@@ -148,7 +160,7 @@ public class KalenderAkademikController(DataMasterDbContext db, TahunAjaranKerja
         }
         if (tahun_ajaran_id <= 0)
         {
-            TempData["error"] = "Tahun ajaran belum dipilih.";
+            TempData["error"] = $"{char.ToUpper(IstilahTahun[0]) + IstilahTahun[1..]} belum dipilih.";
             return RedirectToAction(nameof(Index));
         }
         var j = (judul ?? "").Trim();
@@ -170,7 +182,7 @@ public class KalenderAkademikController(DataMasterDbContext db, TahunAjaranKerja
         var rentang = await RentangWajarAsync(tahun_ajaran_id);
         if (DiLuarRentangWajar(tanggal_mulai.Value, rentang))
         {
-            TempData["error"] = $"Tanggal mulai ({tanggal_mulai:yyyy-MM-dd}) di luar rentang wajar tahun ajaran {rentang!.Value.Nama}. Periksa lagi - mungkin tahunnya salah ketik.";
+            TempData["error"] = $"Tanggal mulai ({tanggal_mulai:yyyy-MM-dd}) di luar rentang wajar {IstilahTahun} {rentang!.Value.Nama}. Periksa lagi - mungkin tahunnya salah ketik.";
             return RedirectToAction(nameof(Index), new { tahun = tahun_ajaran_id });
         }
 
@@ -200,14 +212,14 @@ public class KalenderAkademikController(DataMasterDbContext db, TahunAjaranKerja
     {
         if (sumber_id <= 0 || sumber_id == tahun_ajaran_id)
         {
-            TempData["error"] = "Pilih tahun ajaran sumber yang berbeda.";
+            TempData["error"] = $"Pilih {IstilahTahun} sumber yang berbeda.";
             return RedirectToAction(nameof(Index), new { tahun = tahun_ajaran_id });
         }
         var sumberTa = await db.TahunAjaran.FindAsync(sumber_id);
         var tujuanTa = await db.TahunAjaran.FindAsync(tahun_ajaran_id);
         if (sumberTa is null || tujuanTa is null)
         {
-            TempData["error"] = "Tahun ajaran tidak ditemukan.";
+            TempData["error"] = $"{char.ToUpper(IstilahTahun[0]) + IstilahTahun[1..]} tidak ditemukan.";
             return RedirectToAction(nameof(Index), new { tahun = tahun_ajaran_id });
         }
 
@@ -282,7 +294,14 @@ public class KalenderAkademikController(DataMasterDbContext db, TahunAjaranKerja
         var headers = new[] { "Tanggal", "Tanggal Selesai (opsional)", "Kegiatan", "Kategori", "Waktu", "Sasaran", "Libur", "Keterangan" };
         for (var i = 0; i < headers.Length; i++) ws.Cell(1, i + 1).Value = headers[i];
 
-        var rows = new[]
+        var rows = !Pendidikan ? new[]
+        {
+            new[] { "13-17 Juli 2026", "", "Pelatihan pegawai", "Kegiatan", "08.00 - 11.00", "Semua pegawai", "tidak", "" },
+            new[] { "17 Agustus 2026", "", "HUT RI", "Libur Nasional", "", "", "ya", "" },
+            new[] { "18 & 25 Juli 2026", "", "Rapat pengurus", "Kegiatan", "", "Pengurus", "tidak", "Ditulis pakai \"&\" = 2 acara terpisah" },
+            new[] { "21 Des - 02 Jan 2027", "", "Libur akhir tahun", "Libur", "", "Semua pegawai", "ya", "" },
+            new[] { "2026-09-14", "2026-09-22", "Evaluasi kinerja", "Evaluasi", "08.00 - 11.00", "Semua pegawai", "tidak", "Format lama 2 kolom tetap bisa" },
+        } : new[]
         {
             new[] { "13-17 Juli 2026", "", "Masuk Pertama / Ta'aruf / MPLS", "Kegiatan", "08.00 - 11.00", "Kelas 1-6", "tidak", "" },
             new[] { "17 Agustus 2026", "", "HUT RI", "Libur Nasional", "", "", "ya", "" },
@@ -295,7 +314,11 @@ public class KalenderAkademikController(DataMasterDbContext db, TahunAjaranKerja
                 ws.Cell(r + 2, c + 1).Value = rows[r][c];
 
         var panduan = wb.Worksheets.Add("Panduan");
-        panduan.Cell(1, 1).Value = @"CARA MENGISI
+        panduan.Cell(1, 1).Value = Pendidikan ? PanduanPendidikan : PanduanPerusahaan;
+        return SimpanTemplate(wb);
+    }
+
+    private const string PanduanPendidikan = @"CARA MENGISI
 
 Kolom ""Tanggal"" boleh ditulis seperti di kalender sekolah - tidak perlu dipecah:
     10 Juli 2026            -> satu hari
@@ -319,9 +342,37 @@ YANG AKAN DILEWATI DAN DILAPORKAN (bukan ditebak):
     21 Des 25 - 02 Jan 26 - tahun ditulis 2 digit, tidak jelas tahunnya
 Perbaiki penulisannya lalu import ulang - agenda yang sudah masuk tidak akan terduplikat.";
 
+    // Edisi Perusahaan (Jadwal Kegiatan): tanpa istilah sekolah/kelas/belajar.
+    private const string PanduanPerusahaan = @"CARA MENGISI
+
+Kolom ""Tanggal"" boleh ditulis apa adanya - tidak perlu dipecah:
+    10 Juli 2026            -> satu hari
+    13-17 Juli 2026         -> 13 sampai 17 Juli
+    25 Mar-03 April 2027    -> lintas bulan
+    21 Des - 02 Jan 2027    -> lintas tahun (Desember otomatis dibaca 2026)
+    18 & 25 Juli 2026       -> DUA acara terpisah, masing-masing 1 hari
+    2026-07-13              -> format lama, tetap diterima
+
+Tanggal Selesai : boleh dikosongkan. Isi hanya kalau memakai format lama 2 kolom.
+Kegiatan        : wajib, nama kegiatan.
+Kategori        : bebas diisi (Libur Nasional, Rapat, Pelatihan, Evaluasi, dll).
+Waktu           : bebas, contoh ""08.00 - 11.00"".
+Sasaran         : untuk siapa, contoh ""Semua pegawai"" atau ""Pengurus"".
+Libur           : isi ""ya"" jika hari itu libur, selain itu ""tidak"".
+Keterangan      : catatan tambahan, boleh dikosongkan.
+
+YANG AKAN DILEWATI DAN DILAPORKAN (bukan ditebak):
+    Okt/Nov 2026          - tidak ada tanggalnya
+    27-05 Juni 2027       - tanggal awal lebih besar dari akhir di bulan yang sama
+    21 Des 25 - 02 Jan 26 - tahun ditulis 2 digit, tidak jelas tahunnya
+Perbaiki penulisannya lalu import ulang - agenda yang sudah masuk tidak akan terduplikat.";
+
+    private IActionResult SimpanTemplate(ClosedXML.Excel.XLWorkbook wb)
+    {
         using var stream = new MemoryStream();
         wb.SaveAs(stream);
-        return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "template_kalender_akademik.xlsx");
+        return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            Pendidikan ? "template_kalender_akademik.xlsx" : "template_jadwal_kegiatan.xlsx");
     }
 
     [HttpPost("process-import")]
@@ -332,7 +383,7 @@ Perbaiki penulisannya lalu import ulang - agenda yang sudah masuk tidak akan ter
             // PHP asli: redirect()->to(base_url('kalender-akademik')) - balik ke INDEX,
             // BUKAN ke halaman import lagi (beda dari validasi lain di bawah yang balik
             // ke Import). Lihat KalenderAkademik::processImport() baris awal.
-            TempData["error"] = "Tahun ajaran belum dipilih.";
+            TempData["error"] = $"{char.ToUpper(IstilahTahun[0]) + IstilahTahun[1..]} belum dipilih.";
             return RedirectToAction(nameof(Index));
         }
         if (file is null || file.Length == 0)
@@ -417,7 +468,7 @@ Perbaiki penulisannya lalu import ulang - agenda yang sudah masuk tidak akan ter
             {
                 if (DiLuarRentangWajar(p.Mulai, rentang))
                 {
-                    errors.Add($"Baris {rowNum}: tanggal \"{tglMentah}\" ({p.Mulai:yyyy-MM-dd}) di luar rentang wajar tahun ajaran {rentang!.Value.Nama} - kemungkinan tahunnya salah ketik.");
+                    errors.Add($"Baris {rowNum}: tanggal \"{tglMentah}\" ({p.Mulai:yyyy-MM-dd}) di luar rentang wajar {IstilahTahun} {rentang!.Value.Nama} - kemungkinan tahunnya salah ketik.");
                     dilewati++;
                     continue;
                 }

@@ -1,7 +1,9 @@
 @using System.Text.Json
+@inject DataMaster.Web.Services.InstallTypeService InstallTypeSvc
 @model DataMaster.Web.Models.KalenderAkademik.KalenderIndexViewModel
 @{
-    ViewData["Title"] = "Kalender Akademik";
+    var pendidikan = InstallTypeSvc.IsPendidikanModuleActive();
+    ViewData["Title"] = pendidikan ? "Kalender Akademik" : "Jadwal Kegiatan";
     var jsonAgenda = JsonSerializer.Serialize(Model.Agenda.Select(a => new
     {
         id = a.KalenderAkademikId,
@@ -35,7 +37,7 @@
         <form asp-action="Salin" method="post" class="d-flex gap-2">
             <input type="hidden" name="tahun_ajaran_id" value="@Model.TahunAjaranId" />
             <select name="sumber_id" class="form-select form-select-sm" required>
-                <option value="">Salin dari tahun ajaran...</option>
+                <option value="">@(pendidikan ? "Salin dari tahun ajaran..." : "Salin dari tahun...")</option>
                 @foreach (var (id, nama) in Model.TahunAjaranList)
                 {
                     if (id != Model.TahunAjaranId) { <option value="@id">@nama</option> }
@@ -92,11 +94,11 @@
                     </datalist>
                     <div class="mb-2"><label class="form-label small">Warna</label><input type="color" name="warna" class="form-control form-control-sm form-control-color" id="inputWarna" value="#198754" /></div>
                     <div class="mb-2"><label class="form-label small">Waktu</label><input type="text" name="waktu" class="form-control form-control-sm" placeholder="08.00 - 11.00" /></div>
-                    <div class="mb-2"><label class="form-label small">Sasaran</label><input type="text" name="sasaran" class="form-control form-control-sm" placeholder="Kelas 1-6" /></div>
+                    <div class="mb-2"><label class="form-label small">Sasaran</label><input type="text" name="sasaran" class="form-control form-control-sm" placeholder="@(pendidikan ? "Kelas 1-6" : "Semua pegawai")" /></div>
                     <div class="mb-2"><label class="form-label small">Keterangan</label><textarea name="keterangan" class="form-control form-control-sm" rows="2"></textarea></div>
                     <div class="form-check mb-2">
                         <input type="checkbox" name="is_libur" value="true" class="form-check-input" id="chkLibur" />
-                        <label class="form-check-label" for="chkLibur">Hari libur (tidak ada kegiatan belajar)</label>
+                        <label class="form-check-label" for="chkLibur">@(pendidikan ? "Hari libur (tidak ada kegiatan belajar)" : "Hari libur")</label>
                     </div>
                     <button type="submit" class="btn btn-primary w-100">Tambah Agenda</button>
                 </form>
